@@ -241,3 +241,9 @@ Personal distributions from businesses, studios, law firms, medical practices, m
 The Life log shows the calendar year for each birthday. Open the **Journal** beside the newspaper to read personal news and review achievements. The newspaper includes the character’s country edition, **The Global Post**, **Nunya Beeswax**, **Crime**, and **The Silly Goose**.
 
 In **Stuff**, start with Housing, shop by department at **The Mall**, or manage belongings under **My stuff**. The Mall opens new models as the calendar advances. Vehicle purchases require available parking. **Other → Appearance** lets you change hairstyles and hair color after birth. The character editor in Settings can adjust stats, birth year, sports skills, and natural aptitude for testing.
+
+### Heirlooms, stress, and care
+
+**Stuff → My stuff → Heirlooms** holds the keepsakes for your current life. The first heirloom arrives automatically, and another can arrive after 24 hours on the in-game clock. The clock measures elapsed time while the game is open, including offline, and pauses while the game is closed. **Settings → Heirloom tracker** records discoveries across lives. Appraisals can rise or fall at Age Up. You can clean, sell, gift, or discard each keepsake.
+
+Extra work increases stress. Therapy, exercise, and rest can lower it. Open a pet under **Relationships** for symptoms, exams, treatment, and insurance. Driver, boat, and pilot exams are under **Other → Licenses**. Graduates who earn valedictorian honors choose a speech during the high school graduation sequence.

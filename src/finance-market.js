@@ -101,6 +101,7 @@ function finClosePosition(s,id,price,label){
  return value;
 }
 function finTrade(id,units,sell=false){
+ if(g.age<18)return 'Investments unlock at age 18.';
  const s=finSyncCompanies(),row=finInstrument(s,id),p=s.positions[id];
  if(!row?.price||g.age<18||g.jail||!finSafe(units)||units<1||units>100000000)return 'Choose a valid quantity and tradable instrument.';
  if(!sell&&['stock','penny'].includes(row.kind)&&!row.public)return 'Only public companies can be bought on the market.';

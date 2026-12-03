@@ -26,6 +26,7 @@ function housingAccept(id,cid){housingEnsure();const h=stuffAsset('home',id),t=h
 function housingAction(id,action){housingEnsure();const h=stuffAsset('home',id);if(!h)return;const t=h.tenancy,p=h.own?t?.person:h.landlord;if(!p&&action!=='security')return;
  if(action==='notice'&&h.own&&t.status==='occupied'){t.status='notice';t.leaveAge=g.age+1;h.rented=true;housingRecord(`You served notice at ${h.n}. The tenant leaves next Age Up; rent continues until then. Their deposit remains protected.`);draw(1);return;}
  if(!['chat','repair','renew','plan','security','insurance','negotiate','mediate'].includes(action))return;
+ const initialBond=p?.bond,initialCondition=h.condition,initialCash=g.cash;
  const key=h.id+':'+action;if(housingState().used[key]===g.age)return toast('You already did this this year.');
  const cost=action==='security'?pr(600):action==='repair'&&h.own?Math.max(pr(250),Math.round(h.v*.002)):action==='insurance'?pr(180):action==='mediate'?pr(120):0;if(g.cash<cost)return toast(`You need ${loc(cost)}.`);housingCanAct(key);g.cash-=cost;if(cost)LD('Housing improvements',-cost);
  let text='';if(action==='chat'){p.bond=cl(p.bond+7,0,100);text='A respectful conversation improved your relationship.';}
@@ -36,7 +37,12 @@ function housingAction(id,action){housingEnsure();const h=stuffAsset('home',id);
  if(action==='plan'){const a=h.own?t:h,paid=Math.min(Math.max(0,g.cash),a.arrears||0);if(h.own){const recovered=Math.round((a.arrears||0)*.5);g.cash+=recovered;LD('Recovered rent',recovered);a.arrears-=recovered;p.bond=cl(p.bond+6,0,100);text=`A payment plan recovered ${loc(recovered)}. Remaining arrears: ${loc(a.arrears)}.`;}else{g.cash-=paid;LD('Rental arrears payment',-paid);a.arrears-=paid;p.bond=cl(p.bond+6,0,100);h.issue=null;text=`You paid ${loc(paid)} toward arrears and agreed a plan with your landlord.`;}}
  if(action==='security'){h.securityLevel=(h.securityLevel||0)+1;text='You installed locks and alarms, reducing future break-in risk.';}
  if(action==='insurance'){h.contentsInsured=true;text='You bought contents cover for incidents until next Age Up.';h.coverUntil=g.age+1;}
- housingRecord(`${h.n}: ${text}`);draw(1);
+ const changes=[];
+ if(p&&p.bond!==initialBond)changes.push('Relationship '+initialBond+' → '+p.bond);
+ if(h.condition!==initialCondition)changes.push('Condition '+initialCondition+' → '+h.condition);
+ if(g.cash!==initialCash)changes.push('Personal funds '+(g.cash>initialCash?'+':'')+loc(g.cash-initialCash));
+ const message=text+(changes.length?' '+changes.join(' · ')+'.':'');
+ housingRecord(`${h.n}: ${message}`);toast(message);
 }
 function housingCollect(h){const t=h.tenancy;if(!t||!['occupied','notice'].includes(t.status)||g.age<=t.startAge||t.paidAge===g.age)return;t.paidAge=g.age;const late=ch(cl(25-(t.person.credit||650)/50+(t.person.evictions||0)*5,3,28));const due=t.rent*12,missed=late?t.rent*R(1,3):0,paid=due-missed;g.cash+=paid;LD('Rental income',paid);t.arrears=(t.arrears||0)+missed;t.lastIncome=paid;housingRecord(`${h.n} earned ${loc(paid)} in rent${missed?`; ${loc(missed)} is overdue`:''}.`);if(missed)t.issue='Late rent: discuss a payment plan or serve notice.';if(ch(18)){t.issue=P(['Leaking plumbing','Broken heating','Noise complaint','Appliance failure']);t.person.bond=cl(t.person.bond-5,0,100);housingRecord(`${t.person.n} reported: ${t.issue} at ${h.n}.`);}}
 function housingYear(quiet=false){housingEnsure();const s=housingState();if(g.age<=s.lastAge)return;s.lastAge=g.age;if(g.age<18)return;

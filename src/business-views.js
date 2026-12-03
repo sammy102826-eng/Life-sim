@@ -34,7 +34,7 @@ function bizEntryView(){
   (!bizAllowed()?'<p>Business management requires age 18 and a free work and school schedule.</p>':'')+
   B('Acquire',"bizStartOpen('acquire')",!bizAllowed())+B('Start a Business',"bizStartOpen('start')",!bizAllowed()));
  const inner=B('Back to Business','bizStartOpen()');
- if(bizStartPage==='acquire')return inner+bizSection('Businesses available to acquire',bizCandidates().map(c=>`<details class="card"><summary>${uiEscape(c.name)} · ${loc(bizAcquirePrice(c,'majority'))}</summary><p>${c.public?'Public · majority purchase':'Private · full ownership'} · ${BUSINESS_INDUSTRIES[bizSectorIndustry(c.sector)].name}</p><p>Opening reserve ${loc(pr(85000))}. Existing products and patents transfer with control.</p>${bizButton('Acquire '+uiEscape(c.name),'buy',c.id,'',g.cash<bizAcquirePrice(c,'majority')+pr(85000)||!bizAllowed())}</details>`).join(''));
+ if(bizStartPage==='acquire')return inner+bizSection('Businesses available to acquire',bizCandidates().map(c=>`<details class="card"><summary>${uiEscape(c.name)} · ${loc(bizAcquirePrice(c,'majority'))}</summary><p>${c.public?'Public · buy '+bizTakeoverShares(c).toLocaleString()+' shares for control':'Private · full ownership'} · ${BUSINESS_INDUSTRIES[bizSectorIndustry(c.sector)].name}</p><p>Opening reserve ${loc(pr(85000))}. Existing products and patents transfer with control.</p>${bizButton('Acquire '+uiEscape(c.name),'buy',c.id,'',g.cash<bizAcquirePrice(c,'majority')+pr(85000)||!bizAllowed())}</details>`).join(''));
  const t=bizFunding();
  return inner+bizSection('Start a Business',bizText('name','Business name')+
   bizSelect('industry','Industry',Object.entries(BUSINESS_INDUSTRIES).map(([k,x])=>[k,x.name+' · opening capital '+loc(bizCapital(k))]))+
@@ -70,8 +70,9 @@ function bizProducts(v){
   s.products.map(p=>`<details class="card"><summary>${uiEscape(p.name)} · ${loc(p.price)}</summary><p>${p.model==='sale'?'Units sold':'Active subscribers'} last year · ${p.units}</p>${bizInput('price-'+p.id,'New price',p.price)}${bizInput('ads-'+p.id,'Annual marketing',p.marketing)}${bizButton('Update pricing and marketing','product-edit',String(p.id))}${bizButton('Retire product','confirm','product',String(p.id))}</details>`).join('');
 }
 function bizResearch(v){
+ ensureBusinessRoles(v);
  const s=v.biz;
- return bizSection('Research budget and progress',`<p>${s.progress} / 100 toward the next breakthrough.</p>`+
+ return bizSection('Research budget and progress',`<p>${s.progress} / 100 toward the next breakthrough. ${s.roles.research.count} researchers. Both a researcher and funding are required.</p>`+
   bizInput('research','Annual research spending',s.research)+bizButton('Set research budget','research')+
   s.patents.map(p=>`<p><b>${uiEscape(p.name)}</b> · ${p.status} · ${p.licenses} licenses</p>`+
     (p.status==='discovered'?bizButton('File patent · '+loc(pr(12000)),'patent',String(p.id),'file'):
@@ -80,17 +81,17 @@ function bizResearch(v){
 }
 function bizStaff(v,hiring){
  const s=v.biz;
- const header=`<p>Employees ${bizHeadcount(v)} / ${bizRequired(v)} needed for full production. Morale ${s.morale}/100. Benefits are ${s.benefits}% of payroll.</p>`;
+ const header=`<p>${Object.values(BIZ_ROLE_DESCRIPTIONS).join(' · ')}</p><p>Production staff ${bizProductionStaff(v)} / ${bizRequired(v)} · ${Math.max(0,bizRequired(v)-bizProductionStaff(v))} production positions open. Morale ${s.morale}/100. Benefits are ${s.benefits}% of payroll.</p>`;
  const roles=Object.entries(BUSINESS_ROLES).map(([key,[label]])=>{
   const r=s.roles[key];
-  return `<details class="card"><summary>${label} · ${r.count} / ${Math.max(bizSlots(v,key),r.count)} · ${loc(r.pay)}/yr</summary>`+
-   (hiring?bizButton('Hire '+label,'hire',key,'',r.count>=bizSlots(v,key))+bizButton('Dismiss '+label,'fire',key,'',!r.count):
+  return `<details class="card"><summary>${label} · ${r.count+(key==='entry'?bizInternCount(v):0)} / ${Math.max(bizSlots(v,key),r.count)} · ${loc(r.pay)}/yr</summary>`+
+   ('<p>'+BIZ_ROLE_DESCRIPTIONS[key]+'.</p>')+(hiring?bizButton('Hire '+label,'hire',key,'',r.count+(key==='entry'?bizInternCount(v):0)>=bizSlots(v,key))+bizButton('Dismiss '+label,'fire',key,'',!r.count):
     bizInput('pay-'+key,'Annual pay',r.pay)+bizButton('Set pay','pay',key))+'</details>';
  }).join('');
  return bizSection(hiring?'Hire and fire':'Staff, pay and benefits',header+roles+(hiring?'':bizSelect('benefits','Benefits',[['0','No benefits'],['6','Basic · 6%'],['15','Comprehensive · 15%'],['24','Generous · 24%']].map(r=>[...r,Number(r[0])===s.benefits]))+
   bizButton('Set benefits','benefits')+bizButton('Team-building trip · '+loc(pr(6500)),'team','','',s.teamAge===g.age)))+
   (hiring?'':bizSection('College internships',bizSelect('intern','Placement terms',[['paid','Paid internship'],['unpaid','Unpaid internship']])+
-    bizButton('Offer internship','intern','','',s.interns.some(i=>i.age===g.age))+
+    bizButton('Offer internship','intern','','',s.interns.some(i=>i.age===g.age)||s.roles.entry.count+bizInternCount(v)>=bizSlots(v,'entry'))+
     s.interns.slice(-6).reverse().map(i=>`<p>${uiEscape(i.name)} · ${i.status}${i.rating==null?'':' · '+i.rating+'/100'}</p>`).join('')));
 }
 function bizExpansion(v){
@@ -113,7 +114,7 @@ function bizOperations(v,facilities){
 function bizCompetitors(v){
  const s=v.biz;
  return bizSection('Acquire competitors',(s.escrow?`<p>Offer pending · ${loc(s.escrow.price)} in escrow. Review decisions in Manage.</p>`:'')+
-  bizCandidates().map(c=>`<details class="card"><summary>${uiEscape(c.name)} · ${c.public?'Public':'Private'} · ${c.patents||0} patents</summary>${bizButton('Negotiated offer · '+loc(bizAcquirePrice(c)),'bid',c.id,'negotiated',!!s.escrow)}${c.public?
+  bizCandidates().map(c=>`<details class="card"><summary>${uiEscape(c.name)} · ${c.public?'Public':'Private'} · ${c.patents||0} patents</summary>${c.public?'<p>Shares required for control '+bizTakeoverShares(c).toLocaleString()+'.</p>':''}${bizButton('Negotiated offer · '+loc(bizAcquirePrice(c)),'bid',c.id,'negotiated',!!s.escrow)}${c.public?
    bizButton('Public tender offer · '+loc(bizAcquirePrice(c,'tender')),'bid',c.id,'tender',!!s.escrow)+
    bizButton('Hostile market bid · '+loc(bizAcquirePrice(c,'market')),'bid',c.id,'market',!!s.escrow):''}</details>`).join(''));
 }
@@ -141,6 +142,7 @@ function bizGovernance(v,sale=false){
   (v.ceo?bizButton('Resign as CEO','confirm','resign'):''));
 }
 function bizWorkView(v){
+ ensureBusinessRoles(v);
  const s=v.biz,p=bizPage;
  const back=p==='overview'?B('Back to Work',"wsel=null;wsub=null;draw(1)"):B('Back to business overview','bizGo()');
  let body='';
@@ -154,7 +156,7 @@ function bizWorkView(v){
    facilities:()=>bizOperations(v,true),competitors:()=>bizCompetitors(v),manage:()=>bizInbox(v),governance:()=>bizGovernance(v),sale:()=>bizGovernance(v,true)
   }[p]();
  }
- return `<div class="law-shell studio-shell">${back}<div class="card"><h2>${uiEscape(v.n)}</h2>${p==='overview'?'':`<p>${BUSINESS_PAGES[p]}</p>`}</div>${body}</div>`;
+ return `<div class="law-shell studio-shell">${back}<div class="card"><h2>${uiEscape(v.n)}</h2>${p==='overview'&&!v.ceo?venueRenameView(g.vent.indexOf(v)):''}${p==='overview'?'':`<p>${BUSINESS_PAGES[p]}</p>`}</div>${body}</div>`;
 }
 function bizAction(action,arg,key){
  if(publicityBusy()||g.justice?.pending)return;
@@ -235,7 +237,7 @@ function bizAction(action,arg,key){
    if(s.teamAge===g.age||!bizPay(v,'Team-building',pr(6500)))return toast('The trip cannot be booked.');
    s.teamAge=g.age;s.morale=bizRound(s.morale+9,0,100);break;
   case 'intern':
-   if(s.interns.some(x=>x.age===g.age)||!['paid','unpaid'].includes(bizValue('intern')))return;
+   if(s.roles.entry.count+bizInternCount(v)>=bizSlots(v,'entry')||s.interns.some(x=>x.age===g.age)||!['paid','unpaid'].includes(bizValue('intern')))return;
    s.interns.push({id:++s.serial,age:g.age,name:nm2(),paid:bizValue('intern')==='paid',status:'active',rating:null});
    break;
   case 'expand':{

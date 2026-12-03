@@ -179,7 +179,14 @@ function finYear(){
  if(s.credit.utility){finBankDeposit(s.credit.utility);LD('Utility account credit',s.credit.utility);s.credit.utility=0;}
  finParents(s);
  finSavingsYear(s);
+ const opening=Object.fromEntries(Object.keys(s.positions).map(id=>[id,finPositionValue(s,id)]));
  finMarketYear(s);
+ for(const [id,before] of Object.entries(opening)){
+  if(!s.positions[id])continue;
+  const change=finPositionValue(s,id)-before;
+  const name=finInstrument(s,id)?.name||id;
+  L('Investment movement · '+uiEscape(name)+' · '+(change>=0?'+':'')+loc(change)+'.');
+ }
  finWatchYear(s);
  finLotteryYear(s);
  const ledger=finTaxLedger(s);

@@ -37,13 +37,14 @@ function heritageClick(action,arg,value){
   error=heritageMuseumAction(action,arg,value);
  }
  if(error)return toast(error);
+ if(action==='trips')return toast('The guide led a school group through the collection. Museum reputation +2.');
  draw(1);
 }
 function heritageEventList(s,museum){
  const pending=s.events.filter(x=>heritageMuseumEvent(x)===museum&&heritageEventReady(s,x));
  return pending.length?studioSection('Open decisions',pending.map(e=>heritageButton(uiEscape(HERITAGE_EVENTS[e.key][0]),'event',e.id)).join('')):'';
 }
-function heritageArtifactView(item,location){
+function heritageArtifactView(item,location,dealerAvailable=true){
  const dealer=item.method==='dealer',locked=item.restricted,carbon=['Plant fiber','Charcoal','Wood'].includes(item.material);
  const h=`<p>${uiEscape(item.origin)} · ${uiEscape(item.material)} · Condition ${item.condition}/100</p>
   <p>${dealer?'Dealer provenance documented':(item.mapped?'Stratigraphy mapped':'Context unmapped')+' · '+(item.method==='carbon'?'Radiocarbon dated':item.method==='chemical'?'Chemical analysis completed':'Lab work pending')}
@@ -54,7 +55,7 @@ function heritageArtifactView(item,location){
   heritageButton('Keep in personal inventory','move',item.id,'private',!item.method||locked)+
   heritageButton('Send to your museum','move',item.id,'museum',!item.method||locked||!g.heritage.museum):
   location==='museum'?heritageButton('Clean and conserve','clean',item.id,'',item.cleanAge===g.age||item.condition>=100)+
-   heritageButton('Trade with selected dealer listing','trade',item.id):
+   heritageButton('Trade with selected dealer listing','trade',item.id,'',!dealerAvailable):
    heritageButton('Send to your museum','move',item.id,'museum',!g.heritage.museum);
  return '<details class="card"><summary>'+uiEscape(item.name)+'</summary>'+h+controls+
   heritageButton('Donate to a public museum','move',item.id,'donated',location==='lab'&&!item.method)+
@@ -92,29 +93,31 @@ function heritageMuseumView(){
  if(!m)return back+studioSection('Open your own museum','<p>Opening costs '+loc(pr(76000))+
   ' and includes a main gallery with eight display spaces and an operating reserve.</p><label for="museum-name">Museum name</label>'+
   '<input id="museum-name" class="txt" maxlength="52">'+heritageButton('Open museum','museum','','',!heritageAdult()));
+ const stock=museumDealerStock(s);
  const league=studioStats([['Cash reserve',loc(m.cash)],['Collection',museumItems(s).length+' / '+museumSlots(m)],
   ['Admission',m.fee?loc(m.fee):'Free'],['Field trips this year',m.trips+' / '+m.wings.length*2]]);
  const finance=studioSection('Finance',
   (m.last?studioStats([['Visitors',m.last.visitors],['Admissions',loc(m.last.admissions)],['Donations & grants',loc(m.last.donations+m.last.grant)],
-   ['Operating expenses',loc(m.last.expenses)],['Taxes',loc(m.last.taxes)],['Unfunded costs',loc(m.last.loss)]]):'<p>The first annual report arrives at Age Up.</p>')+
+   ['Operating expenses',loc(m.last.expenses)],['Taxes',loc(m.last.taxes)],['Net profit',loc(m.last.admissions+m.last.donations+m.last.grant-m.last.expenses-m.last.taxes)],['Unfunded costs',loc(m.last.loss)]]):'<p>The first annual report arrives at Age Up.</p>')+
   '<p>Personal withdrawal withholding · '+finDistributionTax(100)+'%</p>'+'<label for="museum-transfer">Transfer amount</label><input class="txt" type="number" min="1" step="1" id="museum-transfer">'+
   heritageButton('Invest personal funds','fund')+heritageButton('Withdraw a taxable distribution','withdraw'));
- return '<div class="law-shell">'+back+studioSection(m.name,league+Bar('Reputation',m.reputation,GOLD))+
+ return '<div class="law-shell">'+back+studioSection(m.name,venueRenameView('museum')+league+Bar('Reputation',m.reputation,GOLD))+
   heritageEventList(s,true)+`<details class="law-section"><summary>Finances and transfers</summary>${finance}</details>`+
-  `<details class="law-section"><summary>Admission and field trips</summary><label for="museum-fee">Ticket price (0 for free entry)</label>
+  `<details class="law-section"><summary>Admission and field trips</summary><p>Current ticket price ${loc(m.fee)}</p><label for="museum-fee">Ticket price (0 for free entry)</label>
   <input class="txt" type="number" min="0" step="1" id="museum-fee" value="${m.fee}">`+heritageButton('Set admission','fee')+
   heritageButton('Host a school field trip · '+loc(pr(180)),'trips','','',!m.staff.guide||m.trips>=m.wings.length*2)+'</details>'+
   '<details class="law-section"><summary>Wings and expansion</summary>'+Object.entries(MUSEUM_WINGS).map(([key,[name,slots,cost]])=>
-   m.wings.includes(key)?'<p>'+name+' · '+slots+' spaces · Open</p>':
+   m.wings.includes(key)?museumWingView(m,key,name,slots):
    heritageButton(name+' · '+slots+' spaces · '+loc(pr(cost)),'wing',key,'',m.cash<pr(cost))).join('')+'</details>'+
   '<details class="law-section"><summary>Staff management</summary>'+
   Object.entries(MUSEUM_STAFF).map(([k,[title,salary,base]])=>'<div class="card"><p>'+title+' · '+m.staff[k]+' / '+(base+m.wings.length-1)+
    ' · '+loc(pr(salary))+' per year each</p>'+heritageButton('Hire '+title.toLowerCase(),'staff',k,1,m.staff[k]>=base+m.wings.length-1)+
    heritageButton('Release '+title.toLowerCase(),'staff',k,-1,m.staff[k]===0)+'</div>').join('')+'</details>'+
   '<details class="law-section"><summary>Collection, purchases, and trades</summary>'+
-  studioSelect('museum-dealer','Licensed dealer inventory',Object.entries(DIG_FINDS).map(([k,[name,,base]])=>[k,name+' · '+loc(pr(base*1.4))]))+
-  heritageButton('Buy selected artifact','buy','','',museumItems(s).length>=museumSlots(m))+
-  museumItems(s).map(a=>heritageArtifactView(a,'museum')).join('')+
+  '<p>Dealers refresh their stock each year. The museum can purchase or trade for up to four objects per year.</p>'+
+  (stock.length?studioSelect('museum-dealer','Licensed dealer inventory',stock.map(k=>[k,museumDealerGroup(k)+' · '+DIG_FINDS[k][0]+' · '+loc(pr(DIG_FINDS[k][2]*1.4))]))+
+  heritageButton('Buy selected artifact','buy','','',museumItems(s).length>=museumSlots(m)):'<p>No dealer listings are available until next year.</p>')+
+  museumItems(s).map(a=>heritageArtifactView(a,'museum',!!stock.length)).join('')+
   B('Personal artifacts',"cleanupRoute('Stuff',['Owned','artifact'])")+'</details></div>';
 }
 function heritageHomeView(){

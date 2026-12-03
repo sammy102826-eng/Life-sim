@@ -2,6 +2,10 @@ const cleanupBackButton=container=>[...container.querySelectorAll('button[onclic
  /^Back(?:\b|$)/i.test(button.textContent.trim())&&!button.closest('details')&&button.closest('.info,.ev')===(container.matches('.info,.ev')?container:null));
 function cleanupPinBack(container){
  if(!container)return;
+ if(container.matches('.info')&&tab==='Work'){
+  const local=[...container.querySelectorAll('button[onclick]')].filter(b=>/^Back to /.test(b.textContent.trim()));
+  if(local.length>1&&local[0].textContent.trim()==='Back to Work'&&local[1].textContent.trim()!=='Back to Work')local[0].remove();
+ }
  const button=cleanupBackButton(container);
  if(!button)return;
  const dock=document.createElement('div');dock.className='back-dock';
@@ -22,6 +26,7 @@ view=function(){
 };
 function cleanupRoute(tabName,path){
  tab=tabName;NV[tabName==='Other'?'O':'S']=path;
+ if(path[1]==='heirlooms'){heirloomSelected=null;heirloomRecipient=false;heirloomTick();}
  stuffSelected=null;stuffPurchaseOffer=null;stuffGiftMode=false;
  draw(1);
 }
@@ -69,6 +74,7 @@ otherV=function(){
 function cleanupHealth(){
  const medical=medicalEnsure(),waiting=medical.appointments.filter(a=>a.status==='Scheduled');
  return studioSection('Health care','<p>Start here when you feel unwell. Attend a visit, then open the recommended care plan.</p>'+
+  Bar('Stress',currentStress(),'#E08E79')+
   (waiting.length?waiting.map(a=>B('Attend '+MEDICAL_SPECIALTIES[a.specialty].name,`medicalAttend('${a.id}');draw(1)`)).join(''):
     B('Book primary care',"medicalBook('primary','symptoms')",
     medical.appointments.filter(a=>a.age===g.age&&a.status==='Completed'&&a.specialty==='primary').length>=2))+

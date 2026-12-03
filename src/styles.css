@@ -96,3 +96,14 @@ details.card>summary{cursor:pointer;font-weight:700;line-height:1.6;overflow-wra
 .journal-icon svg{width:23px;height:23px}
 .journal-entry{padding-block:8px;border-bottom:1px solid #687a91}
 .law-section .card .d{color:#c0d1d6}
+
+/* Keep report text legible independently of the dashboard theme. */
+html .mo .ev:not(.newspaper):not(.law-modal){background:#f6f2e9;color:#1d2b42}
+html .mo .ev:not(.newspaper):not(.law-modal) :is(.dd,.d,.ln){color:#384b62}
+html .mo .ev:not(.newspaper):not(.law-modal) :is(.card,.row){background:#e8edf2;color:#1d2b42}
+html .mo .ev .back-dock{background:inherit}
+.fame-stat{background:#263e65;color:#fff6da}
+.fame-stat .tr{background:#101c33}
+.fame-stat .br :is(.bl,.bn){color:#fff6da}
+.course-controls{display:flex;gap:6px}
+.course-controls .b{padding:6px 8px;font-size:.85rem}

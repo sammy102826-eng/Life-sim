@@ -87,17 +87,19 @@ const MALL_DEPARTMENTS={used:'Used car lot',new:'New car showroom',luxury:'Luxur
  Jewelry:'Jewelry and collectibles',Vehicles:'Boats and aircraft',Pets:'Pet adoption centre',Property:'Property office',Licenses:'Licenses and permits',Investments:'Investment desk'};
 function eraMallDepartment(key){
  if(!g.alive||g.jail||!Object.hasOwn(MALL_DEPARTMENTS,key))return;
- if(key==='land')return genPropertyOpen('index');
+ if(key==='land'){ownedLandDetail=false;return genPropertyOpen('index');}
  NV.S=['Mall',key];stuffSelected=null;stuffPurchaseOffer=null;draw(1);
 }
+function eraTechOwned(row,index){return g.technologyBought?.includes(index)||g.lux.some(x=>x.itemKey==='tech-'+row[0]+'-'+index||x.assetType==='technology'&&x.n===row[1]);}
 function eraTechBuy(index){
  const row=ERA_TECH[index];
  if(!row||!g.alive||g.jail||g.age<10||row[0]>eraYear())return toast('This technology is unavailable for your age or year.');
  const [introduced,n,base]=row;
- if(g.lux.some(x=>x.itemKey==='tech-'+introduced+'-'+index))return toast('You already own this product.');
+ if(eraTechOwned(row,index))return toast('You already own this product.');
  const price=pr(base),tax=finSalesTax('other',price);
  if(g.cash<price+tax)return toast('You need '+loc(price+tax)+' for this purchase.');
  heritagePay('Technology purchase',g,price);
+ (g.technologyBought??=[]).push(index);
  g.cash-=tax;
  finSalesPaid(tax);
  g.lux.push({id:uid(),n,v:price,purchasePrice:price,assetType:'technology',itemKey:'tech-'+introduced+'-'+index,introduced});
@@ -138,7 +140,7 @@ function eraMallView(){
  const heading=back+`<h2>${MALL_DEPARTMENTS[key]||'The Mall'}</h2>`;
  if(['used','new','luxury'].includes(key))return heading+eraCarShop(key);
  if(key==='technology'){
-  const current=ERA_TECH.map((x,i)=>({x,i,group:eraLabel(x[0])})).filter(({x})=>x[0]<=year).reverse();
+  const current=ERA_TECH.map((x,i)=>({x,i,group:eraLabel(x[0])})).filter(({x,i})=>x[0]<=year&&!eraTechOwned(x,i)).reverse();
   if(!current.length)return heading+'<p>No devices are available in this year.</p>';
   const p=catalogSlice('era-tech',current);
   return heading+p.controls+p.items.map(({x:[introduced,n,base],i})=>{

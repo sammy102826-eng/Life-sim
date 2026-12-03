@@ -14,7 +14,7 @@ function musicSkillsView(){
  const s=musicState();
  return musicPanel('Voice and instruments',Object.entries(MUSIC_ROLES).map(([key,[name,cost]])=>{
   const p=s.practice[key],today=p?.age===g.age,skill=musicSkill(s,key);
-  return '<details class="card"><summary>'+name+' · '+skill+'/100</summary>'+
+  return '<details class="card" data-instrument="'+key+'"'+(musicSkillOpen(key)?' open':'')+'><summary>'+name+' · '+skill+'/100</summary>'+
    musicBtn('Practice '+name.toLowerCase(),'practice',key,0,g.age<musicTrainingAge(key)||skill>=100||today&&p.sessions>=2)+
    musicBtn('Take a lesson · '+(g.age<14?'Covered by family':loc(pr(cost))),'lesson',key,0,g.age<musicTrainingAge(key)||skill>=100||today&&p.lessons>=1)+'</details>';
  }).join(''));

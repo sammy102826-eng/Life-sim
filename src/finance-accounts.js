@@ -7,7 +7,7 @@ function finBankDeposit(amount,to='chk'){
 }
 function finTransfer(action,amount){
  const s=finState(),accounts={saving:[g.bank,'sav'],checking:[g.bank,'chk'],high:[s,'high'],youth:[s,'youth']};
- const [direction,key]=action.split('-'),target=accounts[key];
+ const [direction,key]=(action||'').split('-'),target=accounts[key];
  if(!['in','out'].includes(direction)||!target||!finSafe(amount)||amount<=0||g.jail)return 'Enter a positive whole amount.';
  if(key==='youth'&&(g.age<6||g.age>=18)||key!=='youth'&&(g.age<18||g.bank.id==null))return 'This account is unavailable.';
  if(key==='high'&&direction==='in'&&!FINANCE_BANKS[g.bank.id]?.high)return 'Choose a bank that offers a high-yield account.';

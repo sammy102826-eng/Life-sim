@@ -195,7 +195,8 @@ function genChildRoles(old,child){
   else if(['Sibling','Step-sibling','Brother','Sister'].includes(r.role))r.role='Relative';
   else if(r.role==='Grandchild')r.role='Niece';
   else if(!['Pet','Grandmother','Grandfather','Grandparent'].includes(r.role))r.role='Relative';
-  if(r.role!=='Pet')r.t='fam';
+  if(r.role==='Pet')petRebase(r,child.age-old.age);
+  else r.t='fam';
   if(r.deathAt!=null)r.deathAt=Math.max(0,child.age-(old.age-r.deathAt));
   if(r.genLife?.lastAge!=null)r.genLife.lastAge=null;
   if(r.connection){

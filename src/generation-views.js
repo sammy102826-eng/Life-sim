@@ -93,7 +93,7 @@ function genPropertyOpen(page='catalog',id=null){
  draw(1);
 }
 function genPropertyView(){
- const s=genState(),page=genPropertyPage,back=genCmd('Back to land and islands','property','index');
+ const s=genState(),page=genPropertyPage,back=ownedLandDetail?B('Back to owned land and islands',"cleanupRoute('Stuff',['Owned','land'])"):genCmd('Back to land and islands','property','index');
  if(page==='land'){
   const lot=s.land.find(x=>x.id===genSelected);
   if(!lot)return back;
@@ -116,16 +116,19 @@ function genPropertyView(){
     return genCmd(label+' · '+(p?(p.complete?'Completed':'In progress'):loc(cost)),'develop',key,0,!!p);
    }).join(''))+
    (nation?genSection('Resource trade',genSelect('buyer','Trading partner',Object.keys(g.w).map(c=>[c,c]))+
-   genCmd('Sell two resource units','island-trade',x.id,0,x.stock<2||x.used.trade===g.age)):'');
+   genField('resource-units','Units to sell',Math.min(2,Math.max(1,x.stock)),1,Math.max(1,x.stock))+
+   genCmd('Sell resource units','island-trade',x.id,0,x.stock<1||x.used.trade===g.age)+
+   '<p>Available stewardship proceeds '+loc(x.distributable||0)+'.</p>'+genField('resource-withdraw','Withdrawal amount',Math.max(1,x.distributable||0),1,Math.max(1,x.distributable||0))+
+   genCmd('Withdraw stewardship proceeds','island-withdraw',x.id,0,!x.distributable)):'');
  }
  return genCmd('Back to Property','property','catalog')+
-  genSection('Building lots',s.land.map(x=>genCmd(uiEscape(x.name)+' · '+(x.build?'Under construction':x.area+' m²'),'lot-open',x.id)).join('')+
-   Object.entries(GEN_LOTS).map(([key,[label,cost,area]])=>genCmd('Buy '+label+' · '+area+' m² · '+loc(pr(cost))+' plus tax','lot-buy',key,0,g.age<18||g.cash<pr(cost))).join(''))+
-  genSection('Private islands',s.islands.map(x=>genCmd(uiEscape(x.name),'island-open',x.id)).join('')+
-   Object.entries(GEN_ISLANDS).map(([key,[label,value]])=>genCmd('Buy '+label+' · '+loc(value)+' plus tax','island-buy',key,0,g.age<18||g.cash<value||s.islands.some(x=>x.key===key))).join(''))+
+  genSection('Building lots',
+   Object.entries(GEN_LOTS).filter(([key])=>!s.land.some(x=>x.key===key&&x.country===g.country&&x.city===g.city)).map(([key,[label,cost,area]])=>genCmd('Buy '+label+' · '+area+' m² · '+loc(pr(cost))+' plus tax','lot-buy',key,0,g.age<18||g.cash<pr(cost))).join(''))+
+  genSection('Private islands',
+   Object.entries(GEN_ISLANDS).filter(([key])=>!s.islands.some(x=>x.key===key)).map(([key,[label,value]])=>genCmd('Buy '+label+' · '+loc(value)+' plus tax','island-buy',key,0,g.age<18||g.cash<value||s.islands.some(x=>x.key===key))).join(''))+
   genSection('Island nations','<p>Fictional nations can lease a development and resource mandate. Residents retain their civil government, and public funds stay separate.</p>'+
-   s.nations.map(x=>genCmd(uiEscape(x.name),'island-open',x.id)).join('')+
-   Object.entries(GEN_NATIONS).map(([key,[label,value]])=>genCmd('Acquire stewardship of '+label+' · '+loc(value)+' plus tax',
+
+   Object.entries(GEN_NATIONS).filter(([key])=>!s.nations.some(x=>x.key===key)).map(([key,[label,value]])=>genCmd('Acquire stewardship of '+label+' · '+loc(value)+' plus tax',
     'nation-buy',key,0,g.age<18||g.cash<value||s.nations.some(x=>x.key===key))).join(''));
 }
 function genFamilyView(){
@@ -157,7 +160,8 @@ function genAction(action,arg,index){
  else if(action==='nation-buy')error=genBuyIsland(arg,true);
  else if(action==='island-open')return genPropertyOpen('island',arg);
  else if(action==='develop')error=genIslandDevelop(genSelected,arg);
- else if(action==='island-trade')error=genIslandTrade(arg,genVal('buyer'));
+ else if(action==='island-trade')error=genIslandTrade(arg,genVal('buyer'),Number(genVal('resource-units')));
+ else if(action==='island-withdraw')error=genIslandWithdraw(arg,Number(genVal('resource-withdraw')));
  else if(action==='review'){
   const e=s.events.find(x=>x.id===index&&!x.closed);
   if(e){e.seen=true;genDialog=e.id;draw(1);}

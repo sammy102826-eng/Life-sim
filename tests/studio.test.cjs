@@ -226,3 +226,21 @@ test('outside investment enters capital and the investor shares only earned rece
   });
   assert.deepEqual(result,{investment:true,once:true,split:true,personal:true,saved:true});
 });
+test('a critically acclaimed movie with strong awareness earns a profit despite an investor share',async t=>{
+ const page=await setup(t);
+ await fixture(page);
+ const result=await page.evaluate(()=>{
+  const s=g.studio;
+  const p=studioNewProject(s,{name:'Late Matinee',genre:'Drama',media:'film',format:'live',rating:'PG-13',leads:1,support:0,background:0});
+  Object.assign(p,{stage:'future',releaseAge:s.age,quality:100,buzz:77,spent:500000,
+   distribution:{outlet:'festival',deal:'share',guarantee:0},investor:{share:26,paid:0,cancelled:false}});
+  const random=studioRandom;
+  studioRandom=(studio,min,max)=>max;
+  studioRelease(s,p);
+  studioRandom=random;
+  return {critics:p.critics,audience:p.audience,record:p.record,profit:p.initialProfit};
+ });
+ assert.ok(result.critics>=90&&result.audience>=90);
+ assert.ok(['Hit','Smash'].includes(result.record));
+ assert.ok(result.profit>250000);
+});

@@ -209,7 +209,7 @@ function casinoOwnerView(v){
  const c=casinoBusinessState(v),level=CASINO_LEVELS[c.level],next=CASINO_LEVELS[c.level+1],report=c.report;
  const pending=(g.casinoPlay?.events||[]).filter(e=>e.venue===c.id&&casinoEventReady(e));
  const bucket=(title,body)=>'<details class="law-section"><summary>'+title+'</summary>'+body+'</details>';
- return '<div class="law-shell">'+back+casinoSection(v.n,'<p>'+level[0]+' · '+uiEscape(c.country)+'</p>'+
+ return '<div class="law-shell">'+back+casinoSection(v.n,venueRenameView(g.vent.indexOf(v))+'<p>'+level[0]+' · '+uiEscape(c.country)+'</p>'+
   Bar('Reputation',c.rep,GOLD)+studioStats([['Casino funds',loc(c.cash)],['Table slots',c.games.length+' / '+level[3]],
    ['Amenity slots',c.amenities.length+' / '+c.level*2],['Entertainment slots',c.performers.length+' / '+c.level]])+
   (c.closed>g.age?'<p>Wagering suspended.</p>'+casinoButton('Reopen after funding the reserve','reopen'):'')+
@@ -217,7 +217,7 @@ function casinoOwnerView(v){
   (pending.length?casinoSection('Open public decisions',pending.map(e=>B(uiEscape(CASINO_BUSINESS_EVENTS[e.key][0]),casinoCall('newsOpenBrief',e.article))).join('')):'')+
   bucket('Finances and expansion',(report?studioStats([['Visitors',report.visitors],['Gaming income',loc(report.gaming)],
    ['Table play net',loc(report.table)],['Hospitality income',loc(report.amenities)],['Operating expenses',loc(report.expenses)],
-   ['Business tax',loc(report.taxes)],['Unfunded costs',loc(report.shortfall)]]):'<p>The first report arrives at Age Up.</p>')+
+   ['Business tax',loc(report.taxes)],['Net profit',loc(report.gaming+report.amenities-report.expenses-report.taxes)],['Unfunded costs',loc(report.shortfall)]]):'<p>The first report arrives at Age Up.</p>')+
    '<p>Personal withdrawal withholding · '+finDistributionTax(100)+'%</p>'+casinoNumber('transfer','Transfer amount','',1)+casinoButton('Invest personal funds','transfer')+casinoButton('Withdraw taxable distribution','withdraw')+
    (next?casinoButton('Expand to '+next[0].toLowerCase()+' · '+loc(casinoCurrency(c,next[1])),'expand'):'')+
    casinoButton('Run a marketing campaign','marketing'))+

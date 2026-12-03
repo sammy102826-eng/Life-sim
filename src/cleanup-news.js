@@ -50,11 +50,13 @@ function cleanupDigest(e,section){
  if(!rows)return [];
  const offset=GameArt.hash(e.country+'|'+section)%rows.length;
  const cycle=Math.floor(e.age/rows.length);
- const [title,story]=rows[(offset+(e.age%rows.length)+cycle)%rows.length];
+ const start=(offset+(e.age%rows.length)+cycle)%rows.length;
  const safety=e.safety??g.w[e.country]?.n.A??50;
  const rate=Math.round((100-safety)*.63+(GameArt.hash(e.country+e.age)%9));
- return [{kind:section,title,text:story+(section==='crime'?' This edition’s simulated property-crime index is '+rate+'/100.':''),
-  action:null,resolved:false,player:false}];
+ return [start,(start+3)%rows.length].map((index,i)=>{
+  const [title,story]=rows[index];
+  return {kind:section,title,text:story+(section==='crime'&&i===0?' This edition’s simulated property-crime index is '+rate+'/100.':''),action:null,resolved:false,player:false};
+ });
 }
 function cleanupNewsSection(article){
  if(article.brief?.type==='piEvent'||article.kind==='investigations')return 'agency';
@@ -62,9 +64,10 @@ function cleanupNewsSection(article){
   ['A family welcomes a new member','Community remembers loved ones','A new home joins the household portfolio'].includes(article.title))return 'journal';
  return null;
 }
-let journalOpen=false,journalOwner=null,journalPage='news';
+let journalOpen=false,journalOwner=null,journalPage='news',journalAge=null;
 function openJournal(page='news'){
  if(g.jail||publicityBusy()&&!journalOpen)return;
+ if(!journalOpen||journalPage!==page)journalAge=null;
  journalOpen=true;journalPage=page;newsBuildYear();draw(1);
 }
 function closeJournal(){
@@ -74,7 +77,14 @@ function journalEntries(){
  if(journalPage==='milestones')return MS.filter(m=>g.ms?.[m[0]]!=null).map(m=>[g.ms[m[0]],m[1],m[2]]);
  const state=newsState();
  const current=state.editions.flatMap(e=>e.articles.filter(a=>cleanupNewsSection(a)==='journal').map(a=>[e.age,a.title,a.text,a,e]));
- return [...current,...(state.journalArchive||[]).map(a=>[a.age,a.title,a.text])];
+ const seen=new Set(),stories=new Set();
+ return [...current,...(state.journalArchive||[]).map(a=>[a.age,a.title,a.text])].filter(row=>{
+  const key=[row[0],row[1],row[2]].join('|'),story=row[3]?.storyKey;
+  if(seen.has(key)||story&&stories.has(story))return false;
+  seen.add(key);
+  if(story)stories.add(story);
+  return true;
+ });
 }
 const cleanupJournalGame=gameView;
 gameView=function(){
@@ -86,12 +96,16 @@ gameView=function(){
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V5l3-2h12v16H8l-3 2z" fill="#f2b134" stroke="currentColor" stroke-width="1.5"/><path d="M9 7h7m-7 4h7m-7 4h4" fill="none" stroke="#16233a" stroke-width="1.4"/></svg></button>');
  if(journalOpen&&!root.querySelector('.mo')){
   const entries=journalEntries();
-  const items=entries.map(([age,title,body,a,e])=>'<article class="journal-entry"><h3>'+uiEscape(title)+'</h3><p class="dd">Age '+age+
+  const ages=[...new Set(entries.map(row=>row[0]))].sort((a,b)=>b-a);
+  if(!ages.includes(journalAge))journalAge=ages[0];
+  const filter=ages.length?'<label for="journal-age">Age</label><select id="journal-age" onchange="journalAge=Number(this.value);draw(1)">'+
+   ages.map(age=>'<option value="'+age+'"'+(age===journalAge?' selected':'')+'>Age '+age+' · '+(eraYear()-g.age+age)+'</option>').join('')+'</select>':'';
+  const items=entries.filter(row=>row[0]===journalAge).map(([age,title,body,a,e])=>'<article class="journal-entry"><h3>'+uiEscape(title)+'</h3><p class="dd">Age '+age+
    ' · '+(eraYear()-g.age+age)+'</p><p>'+uiEscape(body)+'</p>'+
    (a&&newsCanRespond(a,e)?B('Respond',`journalOpen=false;newsPopupOpen=true;newsArticle('${a.id}')`):'')+'</article>').join('');
   root.querySelector('.game')?.insertAdjacentHTML('beforeend','<div class="mo"><div class="ev"><h2>Journal</h2>'+
    B('Personal news',"openJournal('news')")+B('Achievements and milestones',"openJournal('milestones')")+
-   (items||'<p>No entries yet.</p>')+B('Back to Life','closeJournal()')+'</div></div>');
+   filter+(items||'<p>No entries yet.</p>')+B('Back to Life','closeJournal()')+'</div></div>');
  }
  return root.innerHTML;
 };

@@ -27,12 +27,12 @@ function justiceCrimeView(){
  const s=justiceState();
  const available=Object.entries(JUSTICE_VISIBLE).map(([category,keys])=>`<details class="law-section justice-category"><summary>${uiEscape(category)}</summary>
  ${keys.map(k=>{const d=justiceOffense(k);return B(d[0]+` <small>Age ${d[2]}+</small>`,`justiceStart('${k}')`,
-   g.age<d[2]||s.ageTaken===g.age||!!justiceCurrent(s)||k==='embezzle'&&!g.job||category==='Organized crime'&&!g.gang);}).join('')}
+   g.age<d[2]||justiceAttempts(s,k)>=justiceAttemptLimit(k)||!!justiceCurrent(s)||k==='embezzle'&&!g.job||category==='Organized crime'&&!g.gang);}).join('')}
  ${category==='Organized crime'?(g.gang?`<p>${uiEscape(g.gang.n)}</p>`+B('Leave outside gang','leaveG()'):B('Join an outside gang','joinG()',g.age<14)):''}</details>`).join('');
  const f=s.fugitive;
  return '<div class="justice-shell law-shell"><h2>Crime</h2>'+Bar('Heat',g.heat||0,'#d18b67')+
     `<p>${g.rec||0} active conviction(s). Scene selections are cosmetic. The simulation determines the outcome.</p>`+
-    (s.ageTaken===g.age?'<p>You already made this year’s crime attempt.</p>':'')+
+    '<p>Up to three attempts per offense each year, or five for burglary and vehicle theft.</p>'+
     (justiceAtLarge()?justiceSection('Active warrant',B('Review fugitive options','justiceFugitiveOpen()')):'')+
     (f?.status==='abroad'?'<p>Your original sentence remains recorded abroad.</p>':'')+
     (justiceCurrent(s)?justiceSection('Scheduled court case',justiceDocket()):'')+available+'</div>';

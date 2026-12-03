@@ -1,8 +1,8 @@
 const APPEARANCE={
  eye:[['Brown','#70472b'],['Blue','#377496'],['Green','#507b50'],['Hazel','#85763b'],['Gray','#778483'],['Amber','#ac6b29']],
- hair:[['Black','#262129'],['Dark brown','#4d3028'],['Chestnut','#783d2b'],['Blonde','#cca764'],['Copper','#a54e35'],['Silver','#b8b8bb'],['Plum','#79496d'],['Teal','#267c7c']],
+ hair:[['Black','#262129'],['Dark brown','#4d3028'],['Chestnut','#783d2b'],['Blonde','#cca764'],['Copper','#a54e35'],['Silver','#b8b8bb'],['Plum','#79496d'],['Teal','#267c7c'],['Strawberry blonde','#c6855c'],['Ash brown','#77665b'],['Honey blonde','#b98a47'],['Salt and pepper','#727276'],['Auburn','#873c29']],
  skin:[['Porcelain','#f5d8c0'],['Light','#e8b993'],['Warm beige','#dca481'],['Olive','#c28d65'],['Brown','#a66e51'],['Deep brown','#794d38'],['Rich deep','#543324']],
- style:[['Short crop',0],['Layered waves',1],['Side part',2],['Long',3],['Curls',4],['Braids',5],['Shaved',6]]
+ style:[['Short crop',0],['Layered waves',1],['Side part',2],['Long',3],['Curls',4],['Braids',5],['Shaved',6],['Buzz cut',7],['Tapered fade',8],['Shoulder-length bob',9],['Ponytail',10],['Natural coils',11],['Side-swept fringe',12]]
 };
 const LIFE_TALENTS={sport:'Athletics',acting:'Acting',music:'Singing and music',stealth:'Stealth',writing:'Writing',
  teaching:'Teaching',investigation:'Investigation',business:'Business',science:'Science and archaeology',medicine:'Medicine',law:'Law'};
@@ -11,7 +11,7 @@ function naturalTalent(life){
  const n=crypto.getRandomValues(new Uint32Array(1))[0];
  return life.talent=Object.keys(LIFE_TALENTS)[n%Object.keys(LIFE_TALENTS).length];
 }
-const talentCap=key=>!g.talent||g.talent===key?100:64;
+const talentCap=()=>100;
 const talentFactor=key=>!g.talent?1:g.talent===key?1.55:.58;
 function learnTalent(key,current,gain){
  if(!g.talent||!Object.hasOwn(LIFE_TALENTS,key)||gain<=0)return cl(current+gain);
@@ -62,11 +62,11 @@ function appearanceMenu(){
 function appearanceService(key){
  const choices={salon:[5,48,{l:2,p:3},'You refreshed your haircut and hair color.'],
   spa:[13,110,{p:5,h:1},'You spent the afternoon at the spa.'],
-  care:[10,65,{l:1,p:2},'You discussed a skincare routine at a salon.'],
-  rest:[5,0,{p:2},'You took time for a quiet self-care day.']};
+  care:[10,65,{l:1,p:2,stress:-3},'You discussed a skincare routine at a salon.'],
+  rest:[5,0,{p:2,stress:-10},'You took time for a quiet self-care day.']};
  if(!Object.hasOwn(choices,key)||!g.alive||g.jail||g.age<choices[key][0])return;
  const [,base,stats,text]=choices[key],fee=pr(base),used=g.appearanceUsed??={};
- if(used[key]===g.age)return toast('You already did this in the current year.');
+ if(key!=='salon'&&used[key]===g.age)return toast('You already did this in the current year.');
  if(g.cash<fee)return toast('This appointment costs '+loc(fee)+'.');
  if(key==='salon')appearanceRead(['style','hair']);
  used[key]=g.age;g.cash-=fee;LD('Personal grooming and wellbeing',-fee);A(stats,text);

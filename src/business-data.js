@@ -11,7 +11,7 @@ const BUSINESS_INDUSTRIES={
 };
 const BUSINESS_ROLES={
  entry:['Entry-level',28000,4],specialist:['Specialist',43000,2],lead:['Team lead',56000,1],
- manager:['Manager',78000,1],operations:['Operations director',105000,1],finance:['CFO',135000,1]
+ manager:['Manager',78000,1],operations:['Operations director',105000,1],finance:['CFO',135000,1],research:['Researcher',64000,2]
 };
 const BUSINESS_EVENTS={
  recall:['A quality review triggers a product recall','Customers want a remedy and a timetable.',[['Recall and replace affected orders',22000,8,2,0],['Publish a repair plan',11000,3,1,0],['Decline voluntary repairs',0,-10,-1,0]]],

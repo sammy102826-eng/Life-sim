@@ -32,10 +32,10 @@ function relationshipInteract(id,action){
  const r=(g.rel||[]).find(x=>x.id===id&&x.alive);if(!r)return toast('That relationship is no longer active.');
  const k=key(r),cost=n=>pr(n);
  if(r.role==='Pet'){
-  if(action==='pet-play')return A({relId:id,relDelta:8,p:3,h:1},`You played with ${r.n}. Your bond grew stronger.`);
-  if(action==='pet-walk')return A({relId:id,relDelta:6,p:2,fit:1},`You took ${r.n} for a walk.`);
-  if(action==='pet-train')return A({relId:id,relDelta:5,s:1},`You practiced a new skill with ${r.n}.`);
-  if(action==='pet-vet'){const c=cost(150);if(g.cash<c)return toast('You need more money for the vet visit.');return A({m:-c,relId:id,relDelta:4,p:1},`${r.n} had a vet checkup.`)}
+  if(action==='pet-play')return A({relId:id,relDelta:8,p:3,h:1},`You ${r.kind==='Cat'?'played hide-and-seek with a paper ball and':r.kind==='Parrot'?'played a bell game and':r.kind==='Horse'?'set up a gentle obstacle course and':'played fetch and'} spent time with ${r.n}. Your bond grew stronger.`);
+  if(action==='pet-walk')return A({relId:id,relDelta:6,p:2,fit:1},`You took ${r.n} ${r.kind==='Parrot'?'out in a carrier to listen to birds':'along a quiet path with time to explore'}.`);
+  if(action==='pet-train')return A({relId:id,relDelta:5,s:1},`You taught ${r.n} to ${r.kind==='Parrot'?'step onto a perch on cue':r.kind==='Horse'?'stand quietly at the gate':r.kind==='Cat'?'touch a target with their nose':'sit on cue'}.`);
+  if(action==='pet-vet')return petCare(id,'exam');
  }
  if(/^(Mother|Father|Parent)$/.test(r.role)){
   if(action==='parent-talk')return relationshipPopup(id,`${r.n} asks how life has really been going.`,[['Open up about your worries',{relId:id,relDelta:8,p:3},'You feel heard.'],['Ask for practical advice',{relId:id,relDelta:5,s:2},'Their experience gives you a new perspective.'],['Keep everything to yourself',{relId:id,relDelta:-2,p:1},'You change the subject.']]);
@@ -85,7 +85,7 @@ function relationshipCardActions(r){
   if(g.age>=10)out.push(B('Ask for money','ask()',((r.m||0)<300)||g.age<10||r.bond<25));
  }
  if(r.role==='Sibling')out.push(B('Reconnect and hang out',`relationshipInteract('${id}','sib-hang')`),B('Help with a decision',`relationshipInteract('${id}','sib-help')`),B('Handle a private family secret',`relationshipInteract('${id}','sib-secret')`));
- if(r.role==='Pet')out.push(B('Play together',`relationshipInteract('${id}','pet-play')`),B('Go for a walk',`relationshipInteract('${id}','pet-walk')`),B('Train a new skill',`relationshipInteract('${id}','pet-train')`),B('Vet visit',`relationshipInteract('${id}','pet-vet')`,g.cash<pr(150)));
+ if(r.role==='Pet')out.push(B('Play together',`relationshipInteract('${id}','pet-play')`),B('Go for a walk',`relationshipInteract('${id}','pet-walk')`),B('Train a new skill',`relationshipInteract('${id}','pet-train')`),petPanel(r));
  if(r.role==='Partner'||r.role==='Spouse'){
   out.push(B('Plan time together',`relationshipInteract('${id}','partner-date')`,false),B('Talk about the future',`relationshipInteract('${id}','partner-future')`),B('Repair a disagreement',`relationshipInteract('${id}','partner-repair')`));
   if(r.role==='Partner'&&!r.eng)out.push(B('Propose','propose()',g.age<18));
@@ -94,7 +94,7 @@ function relationshipCardActions(r){
   out.push(B(r.role==='Spouse'?'Divorce':'Break up',`relationshipInteract('${id}','break')`));
  }
  if(r.role==='Child')out.push(B('Listen to them',`relationshipInteract('${id}','child-listen')`),B('Help with school or a challenge',`relationshipInteract('${id}','child-school')`,false),B('Plan a day together',`relationshipInteract('${id}','child-outing')`,false),B('Set age-appropriate boundaries',`relationshipInteract('${id}','child-boundaries')`),B('Celebrate their progress',`relationshipInteract('${id}','child-celebrate')`));
- if(relationshipIsExtended(r))out.push(B('Call and catch up',`relationshipInteract('${id}','extended-call')`),B('Plan a visit',`relationshipInteract('${id}','extended-visit')`,false));
+ if(r.role!=='Pet'&&relationshipIsExtended(r))out.push(B('Call and catch up',`relationshipInteract('${id}','extended-call')`),B('Plan a visit',`relationshipInteract('${id}','extended-visit')`,false));
  if(r.t==='fri'&&r.role==='Friend')out.push(B('Invite them out',`relationshipInteract('${id}','friend-out')`,false),B('Support them through a hard time',`relationshipInteract('${id}','friend-support')`),B('Celebrate their good news',`relationshipInteract('${id}','friend-celebrate')`),B('Build trust',`relationshipInteract('${id}','friend-trust')`),B('End friendship',`cut()`,false));
  if(r.t==='ex'||r.t==='en')out.push(B('Talk through the past',`relationshipInteract('${id}','past-talk')`),r.t==='ex'?B('Get back together','getBack()',!!partner()):B('Try to make peace','ra(0)'));
  if(r.role==='Spouse'||r.role==='Partner')out.push(B('Plan a family',"tab='Other';NV.O=[];nv('O','Health');nv('O','Family Planning')",false));
@@ -127,7 +127,7 @@ function relationshipView(){
  }
  sel=null;
  const cats=relationshipCategories();
- let c=`<p class=d>Every relationship has its own choices and consequences. Sections appear when there is someone in that part of your life. Family planning, fertility care, and birth control are in Other → Health.</p>`;
+ let c=(['separated','blended'].includes(g.generations?.family?.status)?'<p class=ln>Your parents live in separate households.</p>':'')+`<p class=d>Every relationship has its own choices and consequences. Sections appear when there is someone in that part of your life. Family planning, fertility care, and birth control are in Other → Health.</p>`;
  if(cats.some(x=>x.people.length))c+=B('Spend time with everyone','spendAll()',g.age<3);
  for(const cat of cats){const n=cat.people.length,opened=!!relationshipOpen[cat.label];c+=`<div class="card relSection" style="padding:0;overflow:hidden;margin:7px 0"><div class="row" onclick="relationshipToggle('${cat.label}')" style="padding:12px;cursor:pointer;align-items:center"><span class=t>${cat.label}</span><span class=d>${n} ${opened?'▾':'▸'}</span></div>`;
   if(opened)c+=`<div style="padding:0 8px 8px">${cat.people.map(p=>relationshipPersonCard(p,!!cat.dead)).join('')}${cat.label==='Extended family'?B('Meet another relative','meetRelative()',false):''}</div>`;

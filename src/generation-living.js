@@ -260,6 +260,7 @@ function genParentsDecision(phase,index){
  if(phase==='separation'){
   f.status='separated';
   for(const r of parents)r.mar=0;
+  royalSeparateParents(parents);
   L('Your parents separated and began keeping separate households.');
  }else if(phase==='reunion'){
   f.status='together';

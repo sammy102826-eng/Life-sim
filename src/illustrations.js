@@ -25,7 +25,13 @@ const GameArt=(()=>{
  function person(n,age,appearance){const skin=(appearance&&APPEARANCE.skin[appearance.skin]?.[1])||['#f3cfaa','#d9a27d','#ad7656','#794c38','#c88c66','#e7b993'][n%6],hair=(appearance&&APPEARANCE.hair[appearance.hair]?.[1])||['#322d35','#634134','#b7864e','#cfad72','#433d34'][Math.floor(n/7)%5],shirt=`hsl(${(n+30)%360} 37% 50%)`,child=Number(age)<13,elder=Number(age)>=55,faceY=child?49:45,hairColor=elder&&!appearance?'#c4c5be':hair;let b=path('M38 110 V97 Q42 77 65 78 H95 Q118 78 122 97 V110 Z',shirt)+rect(69,65,22,24,skin,8);
   b+=`<ellipse cx="80" cy="${faceY}" rx="${child?25:23}" ry="${child?29:30}" fill="${skin}" ${stroke}/>`;
   const style=appearance?.style??Math.floor(n/11)%4;
-  b+=style===6?'':style===4?Array.from({length:7},(_,i)=>circle(56+i*8,26-(i%3)*5,10,hairColor)).join(''):
+  if([1,3,5,9,10,11].includes(style))b=path(style===10?
+   'M96 22 Q128 17 124 50 L119 71 Q112 73 108 61 L104 42 Z':
+   'M55 24 Q47 34 49 69 L44 85 Q54 97 66 87 L69 63 H92 L95 86 Q109 97 118 84 L111 65 Q116 33 102 22 Z',hairColor)+b;
+  b+=style===6?'':style===7?path('M57 38 Q53 17 80 16 Q105 17 104 37 L96 27 H64 Z',hairColor):
+   style===8?path('M56 38 Q51 14 78 11 Q109 12 106 35 L100 26 H61 Z',hairColor):
+   style===12?path('M56 42 Q49 13 78 11 Q109 10 108 35 Q86 32 76 24 L63 39 Z',hairColor):
+   style===11?Array.from({length:9},(_,i)=>circle(49+i*7,27-i%3*6,8,hairColor)).join(''):style===4?Array.from({length:7},(_,i)=>circle(56+i*8,26-(i%3)*5,10,hairColor)).join(''):
    style===5?path('M55 42 Q47 9 80 10 Q109 10 105 41 L96 29 H62 Z',hairColor)+
     [56,103].map(x=>[39,49,59,69].map(y=>circle(x,y,5,hairColor)).join('')).join(''):style===0?path(`M57 ${faceY+2} Q48 13 81 12 Q108 12 106 ${faceY+5} L99 32 Q77 34 63 25 Z`,hairColor):style===1?path(`M55 ${faceY+10} Q45 7 83 10 Q117 12 105 ${faceY+19} L100 40 L96 23 Q72 36 59 32 Z`,hairColor):style===2?path('M57 38 Q48 13 74 10 Q108 7 106 40 L96 27 Q76 25 62 35 Z',hairColor):path('M57 33 Q55 11 80 11 Q103 12 104 34 L92 24 L67 24 Z',hairColor);
   const iris=(appearance&&APPEARANCE.eye[appearance.eye]?.[1])||'#25364b';
@@ -44,6 +50,8 @@ const GameArt=(()=>{
    [42,66,90,114].map(x=>rect(x,44,9,45,blue,1)).join('');
   if(/device|technology/.test(key))return rect(35,18,90,65,'#59698b',8)+rect(43,26,74,48,blue,3)+
    path('M31 89 H129 L142 100 H18 Z',gold)+circle(80,90,3,cream,false);
+  if(/heirloom/.test(key))return rect(42,15,76,87,'#be9274',8)+rect(49,23,62,61,cream,3)+
+   circle(80,53,22,gold)+path('M80 41 L89 52 L80 65 L71 52 Z',blue)+path('M65 91 H95');
   if(/inventory/.test(key))return rect(29,44,102,49,'#b68460',5)+rect(25,34,110,19,'#e0b885',4)+
    rect(66,53,28,19,gold,3)+path('M39 67 H60 M100 67 H121 M39 82 H61 M99 82 H121 M80 59 V65');
   if(/mall/.test(key))return rect(29,34,102,62,blue,6)+path('M54 40 V31 Q55 10 80 10 Q105 10 106 31 V40')+rect(62,64,35,14,gold)+path('M37 84 L38 50 M123 50 V84');

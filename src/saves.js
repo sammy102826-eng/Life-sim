@@ -27,6 +27,30 @@ const SaveStore=(()=>{
     const value=d.appearance[key];return !Number.isInteger(value)||value<0||value>=list.length;
    })))throw Error('Invalid character appearance.');
    if(d.talent!=null&&!Object.hasOwn(LIFE_TALENTS,d.talent))throw Error('Invalid natural aptitude.');
+   if(d.stress!=null&&(!Number.isFinite(d.stress)||d.stress<0||d.stress>100))throw Error('Invalid stress level.');
+   if(d.heirlooms!=null&&(!Array.isArray(d.heirlooms)||new Set(d.heirlooms.map(x=>x?.id)).size!==d.heirlooms.length||
+    d.heirlooms.some(x=>!object(x)||typeof x.id!=='string'||!/^[-\w]+$/.test(x.id)||!Object.hasOwn(HEIRLOOM_CATALOG,x.catalog)||
+     !Number.isSafeInteger(x.value)||x.value<=0||!Number.isInteger(x.condition)||x.condition<0||x.condition>100||
+     !['owned','sold','gifted','discarded'].includes(x.status))))throw Error('Invalid heirloom collection.');
+   if(d.licenseExam!=null){
+    const exam=d.licenseExam;
+    if(!object(exam)||!Object.hasOwn(LICENSE_EXAMS,exam.name)||!Number.isInteger(exam.age)||
+     ![0,1,2].includes(exam.step)||!Number.isInteger(exam.correct)||exam.correct<0||exam.correct>exam.step||
+     typeof exam.token!=='string'||!Array.isArray(exam.questions)||exam.questions.length!==3||
+     new Set(exam.questions).size!==3||exam.questions.some(i=>!Number.isInteger(i)||!LICENSE_EXAMS[exam.name][i]))
+     throw Error('Invalid license exam.');
+   }
+   for(const pet of d.rel||[]){
+    const care=pet.petHealth;
+    if(care!=null&&(!object(care)||!Number.isFinite(care.score)||care.score<0||care.score>100||
+     care.condition!=null&&(!object(care.condition)||!Object.hasOwn(PET_CONDITIONS,care.condition.key)||
+      typeof care.condition.diagnosed!=='boolean'||typeof care.condition.excluded!=='boolean')||
+     care.policy!=null&&(!object(care.policy)||typeof care.policy.active!=='boolean'||
+      !Number.isFinite(care.policy.starts)||!Number.isFinite(care.policy.enrolled)||
+      !Number.isFinite(care.policy.paid)||care.policy.paid<0||!Number.isFinite(care.policy.deductible)||care.policy.deductible<0)))
+     throw Error('Invalid pet care record.');
+   }
+
 
    for(const k of ['rel','pt','wars','cond','deg','loans','vent','xc','xh','lux','boats','planes','msq','hsQueue','dz','lic','seen'])if(d[k]!=null&&!Array.isArray(d[k]))throw Error('Invalid '+k+' list.');
    if(d.rel)for(const p of d.rel){if(!object(p)||typeof p.id!=='string'||! /^[\w-]+$/.test(p.id)||typeof p.n!=='string'||/["'`&]/.test(p.n)||!Number.isFinite(p.age)||!Number.isFinite(p.bond)||typeof p.alive!=='boolean')throw Error('Invalid relationship.');}
@@ -78,7 +102,7 @@ const SaveStore=(()=>{
  function slots(){return [0,1,2,3,4].map(i=>{try{return read(i)}catch(e){return {invalid:true,label:'Unreadable save — export or delete to recover',at:0}}});}
  function prepare(r){r=validate(r);return r.kind==='life'?fix2(r.data):r.data;}
  function save(i,kind){try{const d=kind==='hist'?h:g;if(!d)return false;const r=validate({version:VERSION,kind,at:Date.now(),data:d});return ls.set('bt_slot_'+i,JSON.stringify(r));}catch(e){return false;}}
- function importText(text,i){if(!Number.isInteger(i)||i<0||i>4)throw Error('Invalid destination slot.');const r=parse(text);prepare(r);if(ls.get('bt_slot_'+i)&&!confirm('Replace the save in slot '+(i+1)+'?'))return false;if(!ls.set('bt_slot_'+i,JSON.stringify(r)))throw Error('Browser storage is unavailable or full.');return true;}
+ function importText(text,i){if(!Number.isInteger(i)||i<0||i>4)throw Error('Invalid destination slot.');const r=parse(text);r.data=prepare(r);if(ls.get('bt_slot_'+i)&&!confirm('Replace the save in slot '+(i+1)+'?'))return false;if(!ls.set('bt_slot_'+i,JSON.stringify(r)))throw Error('Browser storage is unavailable or full.');return true;}
  function exportSlot(i){const raw=ls.get('bt_slot_'+i);if(!raw)return;const blob=new Blob([raw],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`born-to-run-slot-${i+1}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
  async function importFile(input,i){try{const f=input.files[0];if(!f)return;if(f.size>MAX_BYTES)throw Error('Save file is too large.');if(importText(await f.text(),i))draw();}catch(e){alert('Could not import this save: '+e.message)}finally{input.value='';}}
  return {validate,parse,read,slots,prepare,save,importText,exportSlot,importFile};

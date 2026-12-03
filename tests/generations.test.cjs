@@ -152,6 +152,7 @@ test('custom property and island infrastructure complete at Age Up and resource 
   const before=g.age; g.age++;buildSum();
   const home=stuffAllHomes().find(x=>x.id===id);
   const cash=g.cash,traded=genIslandTrade(nation.id,'Canada')==='',noRepeat=!!genIslandTrade(nation.id,'Canada');
+  genIslandWithdraw(nation.id,nation.distributable);
   return {plan,advanced:g.age===before+1,home:home?.customArea,land:s.land.length,
    opened:island.projects[0].complete&&island.profit>0,school:nation.wellbeing>55,traded,noRepeat,royalty:g.cash>cash,saved:save(3,'life')};
  });

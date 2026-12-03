@@ -7,11 +7,11 @@ function eduCalendar(c=collegeEnsure().current){
  }
  return c.calendar;
 }
-function eduTimeLimit(){return Math.max(12,48-(g.job?16:0)-Math.min(12,(g.pt?.length||0)*6));}
+function eduTimeLimit(){return Math.max(24,64-(g.job?16:0)-Math.min(12,(g.pt?.length||0)*6));}
 function eduSpendTime(blocks,energy){const c=collegeEnsure().current;if(!c)return true;const cal=eduCalendar(c);if(c.completedAge>=g.age+1)return false;if(cal.used+blocks>eduTimeLimit()||cal.energy<energy){toast('Not enough study blocks or energy this semester. Adjust your priorities, rest, or finish the semester.');return false;}cal.used+=blocks;cal.energy-=energy;return true;}
-function eduRest(){const cal=eduCalendar();if(!cal||cal.rests>=2||cal.used>=eduTimeLimit())return;cal.rests++;cal.used++;cal.energy=cl(cal.energy+25);A({h:1,p:2},'You took a restorative break. Energy recovered; the study block still counts toward this semester.');}
+function eduRest(){const cal=eduCalendar();if(!cal||cal.rests>=3||cal.used>=eduTimeLimit())return;cal.rests++;cal.used++;cal.energy=cl(cal.energy+25);A({h:1,p:2},'You took a restorative break. Energy recovered; the study block still counts toward this semester.');}
 function eduSemesterCourses(c){if(!c.schedule.length)collegeDefaultSchedule(c);const cal=eduCalendar(c),half=Math.ceil(c.schedule.length/2);return c.schedule.map((x,index)=>({x,index})).filter(({index})=>cal.semester===1?index<half:index>=half);}
-function eduPlannerView(){const c=collegeEnsure().current;if(!c)return '';const cal=eduCalendar(c);return `<div class=card><h3>Year ${c.year} · Semester ${cal.semester} of 2</h3><p>Study blocks ${cal.used}/${eduTimeLimit()} · Energy ${cal.energy}/100</p><p class=d>A full-time job reserves 16 blocks; each part-time job reserves 6. Class tasks, study, parties, sports and internships share this budget. Two semesters fit within one Age Up.</p>${B('Take a restorative break','eduRest()',cal.rests>=2||cal.used>=eduTimeLimit())}${B('Finish current semester','eduFinishSemester()',c.completedAge>=g.age+1)}${B('Transfer college / evaluate credits',"eduOpen('transfer')")}</div>`;}
+function eduPlannerView(){const c=collegeEnsure().current;if(!c)return '';const cal=eduCalendar(c);return `<div class=card><h3>Year ${c.year} · Semester ${cal.semester} of 2</h3><p>Study blocks ${cal.used}/${eduTimeLimit()} · Energy ${cal.energy}/100</p><p class=d>A full-time job reserves 16 blocks; each part-time job reserves 6. Class tasks, study, parties, sports and internships share this budget. Two semesters fit within one Age Up.</p>${B('Take a restorative break','eduRest()',cal.rests>=3||cal.used>=eduTimeLimit())}${B('Finish current semester','eduFinishSemester()',c.completedAge>=g.age+1)}${B('Transfer college / evaluate credits',"eduOpen('transfer')")}</div>`;}
 function eduRenewAwards(c){
  if(!c.renewableAid)c.renewableAid={base:Math.max(0,c.aid.scholarship),status:'Initial award',lastYear:1};
  const a=c.renewableAid;if(a.lastYear===c.year)return;
@@ -40,7 +40,7 @@ const eduPlannerPage=collegeCurrentPage;
 collegeCurrentPage=function(){const c=collegeEnsure().current;const html=eduPlannerPage();return c&&['current','study'].includes(collegePage)?eduPlannerView()+html:html;};
 function eduRecordSemester(c){const cal=eduCalendar(c);if(cal.terms.includes(cal.semester))return false;if(!eduPayYear(c))return false;
  const actions=Object.keys(c.yearActions).filter(k=>k.startsWith(c.year+':')).length;
- const courses=eduSemesterCourses(c).map(({x,index})=>{const w=c.courseWork?.[c.year+':'+index]||{},bonus=(w.attend?2:0)+(w.study?3:0)+(w.project?4:0)+(w.exam?3:0);x.semesterScore=cl(Math.round(64+actions*1.5+c.performance*.05+(g.smarts-50)*.035+((g.iq||100)-100)*.018+bonus+R(-9,10)),0,100);return {name:x.name,type:x.type,credits:x.credits,score:x.semesterScore,letter:eduLetter(x.semesterScore),passed:x.semesterScore>=60};});
+ const courses=eduSemesterCourses(c).map(({x,index})=>{const w=c.courseWork?.[c.year+':'+index]||{},bonus=(w.attend?2:0)+(w.study?3:0)+(w.project?4:0)+(w.exam?3:0);x.semesterScore=w.attend&&w.study&&w.project&&w.exam?Math.max(93,Math.round(87+c.performance*.12)):cl(Math.round(64+actions*1.5+c.performance*.05+(g.smarts-50)*.035+((g.iq||100)-100)*.018+bonus+R(-9,10)),0,100);return {name:x.name,type:x.type,credits:x.credits,score:x.semesterScore,letter:eduLetter(x.semesterScore),passed:x.semesterScore>=60};});
  const credits=courses.reduce((n,x)=>n+x.credits,0),gpa=credits?courses.reduce((n,x)=>n+eduGradePoint(x.score)*x.credits,0)/credits:0;
  const record={year:c.year,semester:cal.semester,age:g.age,gpa:+gpa.toFixed(2),courses};c.semesterHistory=c.semesterHistory||[];c.semesterHistory.push(record);cal.terms.push(cal.semester);return record;
 }

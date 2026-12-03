@@ -1,6 +1,7 @@
 const FINANCE_PAGES={overview:'Overview',market:'Investments',companies:'Companies',lottery:'Lottery',banking:'Banking',credit:'Credit cards',loans:'Loans',insurance:'Insurance',giving:'Giving',retirement:'Retirement',taxes:'Taxes'};
 const FINANCE_MARKETS={stock:'Stocks',bond:'Bonds',fund:'Mutual funds',crypto:'Crypto',penny:'Penny stocks'};
-let finPage='overview',finMarketKind='stock',finSelected=null,finListOwner=null;
+let finBankDirection='',finBankLife=null;
+let finPage='overview',finMarketKind='stock',finSelected=null,finListOwner=null,finCompanySource=null;
 const finListScroll={};
 const finSection=(title,body)=>`<section class="law-section"><h3>${uiEscape(title)}</h3>${body}</section>`;
 const finLabel=(title,value)=>`<div class="row"><span>${uiEscape(title)}</span><b>${value}</b></div>`;
@@ -17,7 +18,7 @@ function finOpen(page='overview',selected=null){
  const s=finState();s.enabled=true;
  if(['market','companies'].includes(page))finSyncCompanies(s.companies.length?s:finInitMarket(s));
  if(finListOwner!==g){
-  finListOwner=g;
+  finListOwner=g;finCompanySource=null;
   for(const key of Object.keys(finListScroll))delete finListScroll[key];
  }
  const panel=document.querySelector('.info'),same=tab==='Other'&&NV.O[0]==='Finance'&&finPage===page;
@@ -35,8 +36,21 @@ function finOpen(page='overview',selected=null){
    Math.max(50,(current.clientHeight-detail.offsetHeight)/2);
  });
 }
+function finOpenCompanyInvestment(id){
+ const row=finFind(finState().companies,id);
+ if(!row?.public||g.age<18)return;
+ finCompanySource=id;
+ finMarketKind=row.penny?'penny':'stock';
+ finOpen('market',id);
+}
+function finBackToCompany(){
+ const source=finCompanySource;
+ finCompanySource=null;
+ finOpen('companies',source);
+}
 function finMarketOpen(kind){
  if(!Object.hasOwn(FINANCE_MARKETS,kind))return;
+ finCompanySource=null;
  if(finMarketKind!==kind){finSelected=null;finMarketKind=kind;finOpen('market');requestAnimationFrame(()=>document.querySelector('.info')?.scrollTo(0,0));return;}
  finOpen('market');
 }
@@ -69,9 +83,12 @@ function finAction(action,id){
  if(g.jail)return;
  const s=finState();
  let text='';
+ if(action==='bank-percent'||action==='transfer')finBankDirection=finRaw('fin-transfer');
+ if(action==='bank-percent')text=finBankPercent(finBankDirection,Number(id));
+ if(action==='retirement-max')text=finMaxContribution(finRaw('fin-retire-type'));
  if(['buy','sell'].includes(action))text=finTrade(id,finRead('fin-quantity'),action==='sell');
  if(action==='lottery')text=finLotteryBuy(id,finRead('fin-ticket-'+id));
- if(action==='transfer')text=finTransfer(finRaw('fin-transfer'),finAmount('fin-bank-amount'));
+ if(action==='transfer')text=finTransfer(finBankDirection,finAmount('fin-bank-amount'));
  if(action==='retirement')text=finRetirement(finRaw('fin-retire-action'),finRaw('fin-retire-type'),finAmount('fin-retire-amount'));
  if(action==='mode'&&['full','minimum'].includes(id)){s.credit.mode=id;text='Autopay updated.';}
  if(action==='cardpay')text=finManualCredit(finAmount('fin-card-amount'));
@@ -126,6 +143,7 @@ function finOverview(s){
     B('Review next notice',"g.financial.modal={kind:'notice'};draw()")):'')+finSection('Economy',moneyV('Overview'));
 }
 function finMarketView(s){
+ if(g.age<18)return finSection('Investments unlock at age 18','<p>Adult lives can buy and sell public securities and other investments.</p>');
  finInitMarket(s);
  const tabs=`<nav class="law-nav" aria-label="Investment categories">${Object.entries(FINANCE_MARKETS).map(([id,label])=>`<button aria-pressed="${id===finMarketKind}" onclick="finMarketOpen('${id}')">${label}</button>`).join('')}</nav>`;
  const companyRows=s.companies.filter(c=>c.public&&(finMarketKind==='penny'?c.penny:!c.penny));
@@ -137,10 +155,12 @@ function finMarketView(s){
     uiEscape(finFind(s.companies,id)?.name)+' '+Math.round(FINANCE_FUND_DEFS[row.id][2][i]*100)+'%').join(', '):'';
   const details=row.kind==='bond'?`<p>Issuer ${uiEscape(row.issuer?finFind(s.companies,row.issuer)?.name:g.country)} · Coupon ${row.coupon}% · Matures at age ${row.matures}.</p>`:
    mix?`<p>Fund mix · ${mix}.</p>`:row.vol?`<p>Volatility ${row.vol}/100.</p>`:'';
-  return tabs+B('Back to investment list',`finMarketOpen('${finMarketKind}')`)+finSection(row.name,
+  const back=finCompanySource===row.id?B('Back to company','finBackToCompany()'):B('Back to investment list',`finMarketOpen('${finMarketKind}')`);
+  return tabs+back+finSection(row.name,
    `<p>${uiEscape(row.id)} · ${finQuote(row.price)} per unit · Annual move ${row.change||0}%</p>${details}`+
    finLabel('Units owned',p?.units?.toLocaleString()||'0')+finLabel('Position value',loc(value))+finLabel('Cost basis',loc(p?.basis||0))+
-   finInput('fin-quantity','Number of units',0)+finButton('Buy units','buy',row.id)+finButton('Sell units','sell',row.id));
+   '<label for="fin-quantity">Number of units</label><input id="fin-quantity" class="txt" type="number" min="1" step="1" inputmode="numeric" value="1">'+
+   finButton('Buy units','buy',row.id)+B('Sell units',`finAction('sell','${row.id}')`,!p?.units));
  }
  return tabs+finSection(FINANCE_MARKETS[finMarketKind],rows.map(r=>`<article class="law-item"><div><h4>${uiEscape(r.name)}</h4>
  <p>${uiEscape(r.id)} · ${finQuote(r.price)} per unit · Annual move ${r.change||0}% · ${s.positions[r.id]?.units||0} held</p></div>
@@ -158,7 +178,7 @@ function finCompanyView(s){
  const chosen=finFind(s.companies,finSelected);
  if(chosen)return B('Back to company directory',"finOpen('companies')")+finSection(chosen.name,
   `<p>${uiEscape(chosen.sector)} · ${finCompanyStatus(chosen)}.</p>`+finLabel('Revenue',loc(chosen.revenue))+finLabel('Earnings',loc(chosen.earnings))+
-  finLabel('Patents recorded',chosen.patents||0)+(chosen.public?B('View listed shares',`finMarketKind='${chosen.penny?'penny':'stock'}';finOpen('market','${chosen.id}')`):''));
+  finLabel('Patents recorded',chosen.patents||0)+(chosen.public?B(g.age<18?'Investments unlock at age 18':'View listed shares',`finOpenCompanyInvestment('${chosen.id}')`,g.age<18):''));
  return finSection('Corporate directory',s.companies.map(c=>`<article class="law-item"><div><h4>${uiEscape(c.name)}</h4>
   <p>${uiEscape(c.sector)} · ${finCompanyStatus(c)} · Earnings ${loc(c.earnings)}</p></div>
   ${B('View company',`finOpen('companies','${c.id}')`)}</article>`).join(''));
@@ -173,6 +193,7 @@ function finLotteryView(s){
  }).join('');
 }
 function finBankView(s){
+ if(finBankLife!==g){finBankLife=g;finBankDirection='';}
  const youth=g.age<18,open=g.bank.id!=null,bank=FINANCE_BANKS[g.bank.id];
  const types=youth?[['in-youth','Deposit to youth savings'],['out-youth','Withdraw youth savings']]:
    [['in-checking','Deposit to checking'],['out-checking','Withdraw from checking'],['in-saving','Deposit to savings'],['out-saving','Withdraw from savings'],
@@ -182,7 +203,7 @@ function finBankView(s){
     finLabel('Checking',loc(g.bank.chk))+finLabel('Savings',loc(g.bank.sav))+finLabel('High-yield savings',loc(s.high))+
     FINANCE_BANKS.map((b,i)=>B(finBankName(b.id)+` <small>${b.apy.toFixed(2)}% standard savings${b.high?' · '+b.high.toFixed(2)+'% high yield':''}</small>`,
       `openBank(${i})`,i===g.bank.id)).join('')))+
-   (youth||open?finSection('Transfer funds',finSelect('fin-transfer','Transfer direction',types)+finInput('fin-bank-amount','Amount in selected currency',1000)+finButton('Submit transfer','transfer')):'');
+   (youth||open?finSection('Transfer funds',finSelect('fin-transfer','Transfer direction',types.map(([id,label])=>[id,label,id===finBankDirection]))+[25,50,100].map(percent=>finButton(percent+'% of available balance','bank-percent',percent)).join('')+finInput('fin-bank-amount','Amount in selected currency',1000)+finButton('Submit transfer','transfer')):'');
 }
 function finCreditView(s){
  const c=g.cc,r=s.credit.report;
@@ -234,7 +255,7 @@ function finRetirementView(s){
   '<p>Traditional contributions can qualify for a deduction. Roth contributions use after-tax cash. Early taxable withdrawals can incur a charge.</p>'+
   finSelect('fin-retire-type','Account',[['traditional','Traditional IRA'],['roth','Roth IRA']])+
   finSelect('fin-retire-action','Transaction',[['deposit','Contribute'],['withdraw','Withdraw']])+
-  finInput('fin-retire-amount','Amount in selected currency',1000)+B('Submit retirement transaction',"finAction('retirement','')",g.age<18))+
+  finButton('Contribute maximum','retirement-max')+finInput('fin-retire-amount','Amount in selected currency',1000)+B('Submit retirement transaction',"finAction('retirement','')",g.age<18))+
   finSection('Employer and government retirement',retV());
 }
 function finTaxView(s){
@@ -297,9 +318,10 @@ otherV=function(){
  return html;
 };
 const finOriginalMoney=moneyV;
-moneyV=function(){
+moneyV=function(section=msub){
  const panels={Banking:'banking',Loans:'loans',Retirement:'retirement',Taxes:'taxes'};
- const html=finOriginalMoney();
+ const html=finOriginalMoney(section);
+ if(section!==msub||['Insurance','Giving','Overview','Taxes'].includes(section))return html;
  if(!panels[msub])return B('Open financial center',"finOpen('overview')")+html;
  return B('Open '+FINANCE_PAGES[panels[msub]].toLowerCase()+' in Financial center',`finOpen('${panels[msub]}')`)+html;
 };

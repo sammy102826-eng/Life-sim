@@ -14,7 +14,7 @@ function civilAnnual(s){
    if(c.status==='appealFiled'&&c.due<=g.age)c.status='appealReady';
    if(c.status==='appealWindow'&&g.age>c.due)c.status='closed';
  }
- if(s.pending||justiceRandom(s,1,100)>25)return;
+ if(s.pending||justiceRandom(s,1,100)>7)return;
  const keys=['theft','assault','contract','property'];
  const key=justicePick(s,keys),loss=pr(justiceRandom(s,180,1750)),v=civilAddVictim(key,null,null,loss);
  if(v&&s.tracking){

@@ -94,16 +94,19 @@ test('museum funds cover acquisitions, staff, school visits and annual operation
   const s=heritageState(),m=s.museum,initial=m.cash,personal=g.cash;
   const office=heritageMuseumAction('staff','guide',1);
   const book=heritageMuseumAction('trips');
-  const buy=heritageMuseumAction('buy',null,'pottery'),item=museumItems(s)[0];
+  const stock=museumDealerStock(s).sort((a,b)=>DIG_FINDS[a][2]-DIG_FINDS[b][2]);
+  const buy=heritageMuseumAction('buy',null,stock[0]),item=museumItems(s)[0];
   const clean=heritageMuseumAction('clean',item.id);
-  const swap=heritageMuseumAction('trade',item.id,'seal');
+  const swap=heritageMuseumAction('trade',item.id,stock[1]);
   const fundsUsed=m.cash<initial,personalUnchanged=g.cash===personal;
   heritageMuseumAction('fund',null,pr(95000));heritageMuseumAction('wing','study');
   heritageMuseumAction('fee',null,0);
+  const roll=genRoll;genRoll=(life,key,range)=>key==='museum theft'?99:roll(life,key,range);
   g.age++;heritageYear();
+  genRoll=roll;
   const once=m.cash;heritageYear();
   return {office,book,buy,clean,swap,fundsUsed,personalUnchanged,slots:museumSlots(m),visitor:m.last.visitors,
-   receipts:m.last.admissions,expenses:m.last.expenses,once:m.cash===once,old:item.place,collection:museumItems(s)[0].key,
+   receipts:m.last.admissions,expenses:m.last.expenses,once:m.cash===once,old:item.place,collection:museumItems(s)[0].key,tradedFor:stock[1],
    saved:SaveStore.save(0,'life')&&SaveStore.read(0).data.heritage.museum.name};
  });
  for(const key of ['office','book','buy','clean','swap'])assert.equal(result[key],'');
@@ -112,7 +115,7 @@ test('museum funds cover acquisitions, staff, school visits and annual operation
  assert.ok(result.visitor>0&&result.expenses>0);
  assert.equal(result.receipts,0);
  assert.equal(result.old,'traded');
- assert.equal(result.collection,'seal');
+ assert.equal(result.collection,result.tradedFor);
  assert.equal(result.saved,'River Terrace Museum');
 });
 

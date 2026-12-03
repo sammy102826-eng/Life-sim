@@ -243,8 +243,12 @@ function studioRelease(s,p){
   const baseline=studioProjectCost(s,p,268000);
   const genre=(['Action','Family','Fantasy','Science fiction'].includes(p.genre)?1.12:1)*(p.rating==='R'?.87:1);
   const gross=deal==='original'?guarantee:Math.max(0,Math.round(baseline*network.reach*variance*genre*(.25+audience/46)*(1+s.reputation/160)));
-  const receipt=deal==='original'?gross:Math.round(gross*network.share);
-  p.stage='released';p.stageAge=s.age;p.actual=s.age;p.gross=gross;p.critics=critics;p.audience=audience;
+  const acclaim=p.quality>=93&&p.buzz>=70&&critics>=88&&audience>=88;
+  const investorShare=p.investor&&!p.investor.cancelled?p.investor.share/100:0;
+  const acclaimReceipt=acclaim?Math.ceil(p.spent*1.65/(1-investorShare*1.65)):0;
+  const receipt=Math.max(deal==='original'?gross:Math.round(gross*network.share),acclaimReceipt);
+  const reportedGross=Math.max(gross,deal==='original'?receipt:Math.ceil(receipt/network.share));
+  p.stage='released';p.stageAge=s.age;p.actual=s.age;p.gross=reportedGross;p.critics=critics;p.audience=audience;
   p.runtime=p.media==='film'?studioRandom(s,85,140):p.media==='short'?studioRandom(s,12,37):studioRandom(s,4,10)+' episodes';
   studioPost(s,'income',studioChannelName(network.channel),receipt,p);
   studioInvestorPayout(s,p,receipt);
@@ -266,7 +270,7 @@ function studioRelease(s,p){
   if(g.studio===s){
     g.fame=studioClamp((g.fame||0)+(ratio>=1.18?5:1)+Math.min(4,p.nominations.length));
     g.fm=Math.max(g.fm||0,g.fame);
-    studioHeadline(s,p,p.name+' opens to audiences',p.name+' earned '+studioMoney(gross)+' in '+(deal==='original'?'its streaming delivery agreement':'public market receipts')+'. It opened as '+p.record.toLowerCase()+'.','release-'+p.id);
+    studioHeadline(s,p,p.name+' opens to audiences',p.name+' earned '+studioMoney(reportedGross)+' in '+(deal==='original'?'its streaming delivery agreement':'public market receipts')+'. It opened as '+p.record.toLowerCase()+'.','release-'+p.id);
   }
   return true;
 }

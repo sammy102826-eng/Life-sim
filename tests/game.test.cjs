@@ -64,7 +64,7 @@ test('historical save round-trip and initial decision for both presidents',async
 });
 test('seeded annual progression reaches high-school graduation once',async t=>{
  const p=await setup(t);await born(p);
- const r=await run(p,`var ages=[];for(var i=0;i<18;i++){g.event=null;g.result=null;g.ysum=null;g.msq=[];g.msReport=null;g.msTrainPopup=null;g.hsPopup=null;g.hsQueue=[];g.health=100;if(g.age>=14&&g.age<=17){var h=hsEnsure();HS_SUBJECTS.forEach(s=>{h.current.subjects[s].score=90;h.current.subjects[s].tasks.study=1;});}ageUp();ages.push(g.age);if(!save(4,'life'))throw Error('Save failed at age '+g.age);for(var section of ['Work','Stuff','Life','Rel','Other']){tab=section;draw();}}({ages,edu:g.edu,graduated:g.highSchool.graduated,middleYears:g.middle.years.length})`);
+ const r=await run(p,`var ages=[];for(var i=0;i<18;i++){g.event=null;g.result=null;g.ysum=null;g.msq=[];g.msReport=null;g.msTrainPopup=null;g.hsPopup=null;g.hsQueue=[];g.health=100;if(g.age>=14&&g.age<=17){var h=hsEnsure();HS_SUBJECTS.forEach(s=>{h.current.subjects[s].score=90;h.current.subjects[s].tasks.study=1;if(s==='PE')h.current.subjects[s].tasks.special=true;});}ageUp();ages.push(g.age);if(!save(4,'life'))throw Error('Save failed at age '+g.age);for(var section of ['Work','Stuff','Life','Rel','Other']){tab=section;draw();}}({ages,edu:g.edu,graduated:g.highSchool.graduated,middleYears:g.middle.years.length})`);
  assert.deepEqual(r.ages,Array.from({length:18},(_,i)=>i+1));assert.equal(r.edu,1);assert.equal(r.graduated,true);assert.equal(r.middleYears,3);
 });
 test('mobile containment, scroll, modal keyboard trap and focus restoration',async t=>{
@@ -157,8 +157,8 @@ test('semesters share an annual bill, restrict class tasks and persist midterm s
  assert.equal(r.blocked,true);assert.equal(r.spent,2);assert.equal(r.semester,2);assert.equal(r.first,1);assert.equal(r.saved,true);assert.equal(r.restored,2);assert.equal(r.terms,2);assert.equal(r.years,1);assert.equal(r.bills,1);
 });
 test('student workload competes with employment and restores energy with limited breaks',async t=>{
- const p=await setup(t);await born(p);const r=await run(p,`g.age=19;collegeCurrentFrom('Time College','university','Business','None');var c=collegeEnsure().current,cal=eduCalendar(c),free=eduTimeLimit();g.job={t:'Office assistant',f:'general',pay:30000};var employed=eduTimeLimit();cal.used=employed;var before=c.performance;collegeStudyAction(0);var unchanged=c.performance===before;cal.used=0;cal.energy=20;eduRest();eduRest();eduRest();({free,employed,unchanged,rests:cal.rests,energy:cal.energy,used:cal.used})`);
- assert.equal(r.free,48);assert.equal(r.employed,32);assert.equal(r.unchanged,true);assert.equal(r.rests,2);assert.equal(r.energy,70);assert.equal(r.used,2);
+ const p=await setup(t);await born(p);const r=await run(p,`g.age=19;collegeCurrentFrom('Time College','university','Business','None');var c=collegeEnsure().current,cal=eduCalendar(c),free=eduTimeLimit();g.job={t:'Office assistant',f:'general',pay:30000};var employed=eduTimeLimit();cal.used=employed;var before=c.performance;collegeStudyAction(0);var unchanged=c.performance===before;cal.used=0;cal.energy=20;eduRest();eduRest();eduRest();eduRest();({free,employed,unchanged,rests:cal.rests,energy:cal.energy,used:cal.used})`);
+ assert.deepEqual(r,{free:64,employed:48,unchanged:true,rests:3,energy:95,used:3});
 });
 test('transfer evaluation retains earned categories, clears target GPA and cannot duplicate an offer',async t=>{
  const p=await setup(t);await born(p);const r=await run(p,`g.age=20;g.edu=1;g.event=null;g.msq=[];collegeCurrentFrom('Source College','community','Business','Mathematics');var c=collegeEnsure().current;c.gpa=3.5;c.credits={ge:36,major:30,minor:6};c.yearsElapsed=2;var random=Math.random;Math.random=()=>.01;eduTransferApply(COLLEGE_GROUPS.university[0][0]);Math.random=random;eduTransferAccept();eduTransferAccept();var target=collegeEnsure().current;({credits:target.transferCredits,ge:target.credits.ge,major:target.credits.major,gpa:target.gpa,residency:target.requirements.years,records:eduState().transfers.length})`);
@@ -422,4 +422,173 @@ test('returning from an investment detail restores the listing scroll position',
  assert.equal(await panel.getByRole('heading',{name,exact:true}).count(),1);
  await panel.getByRole('button',{name:'Back to company directory',exact:true}).click();
  await p.waitForFunction(offset=>Math.abs(document.querySelector('.info').scrollTop-offset)<25,before);
+});
+test('offline heirloom grants use elapsed time, survive saves, and track separate lives',async t=>{
+ const p=await setup(t);await born(p);
+ await p.waitForFunction(()=>g.heirlooms?.length===1);
+ await p.context().setOffline(true);
+ const first=await run(p,`(async()=>{
+  const asset=g.heirlooms[0],oldValue=asset.value,last=heirloomClock.elapsed,award=asset.id;
+  Date.now=()=>9000000000000;
+  await heirloomTick();
+  const clockIgnored=heirloomClock.elapsed-last<60000&&heirloomClock.grants.length===1;
+  g.msq=[];g.event=null;g.result=null;
+  heirloomAct(award,'clean');
+  const cleaned=asset.value>oldValue&&asset.cleaned===g.age;
+  const value=asset.value;
+  heirloomAct(award,'sell');
+  const sold=asset.status==='sold'&&g.led['Heirloom sales']===value;
+  save(0,'life');loadFrom(0);await heirloomTick();
+  return {clockIgnored,cleaned,sold,restored:g.heirlooms.length===1&&g.heirlooms[0].status==='sold'};
+ })()`);
+ assert.deepEqual(first,{clockIgnored:true,cleaned:true,sold:true,restored:true});
+ await run(p,'start()');
+ await p.getByRole('button',{name:'Be born',exact:true}).click();
+ await p.getByRole('button',{name:'Begin your life',exact:true}).click();
+ const next=await run(p,`(async()=>{
+  await heirloomTick();
+  const empty=g.heirlooms.length===0;
+  await heirloomTick(heirloomCheckpoint+HEIRLOOM_DAY);
+  return {empty,items:g.heirlooms.length,tracked:heirloomClock.grants.length,lives:new Set(heirloomClock.grants.map(a=>a.life)).size};
+ })()`);
+ assert.deepEqual(next,{empty:true,items:1,tracked:2,lives:2});
+ await run(p,'g.event=null;g.msq=[];openSet()');
+ await p.getByRole('button',{name:'Heirloom tracker',exact:true}).click();
+ assert.equal(await p.locator('article.card').count(),2);
+});
+test('driver, boat, and pilot exams take three questions and charge a single fee per attempt',async t=>{
+ const p=await setup(t);await born(p);
+ const result=await run(p,`g.age=24;g.cash=1000000;g.lic=[];g.msq=[];g.event=null;g.result=null;
+  const take=(name,pass)=>{
+   const index=LICS.findIndex(x=>x[0]===name),cash=g.cash;
+   buyLic(index);
+   const e=g.licenseExam,steps=[];
+   for(let i=0;i<3;i++){
+    steps.push(g.event.x.includes('Question '+(i+1)+' of 3'));
+    const correct=LICENSE_EXAMS[name][e.questions[i]][1];
+    pick(pass?correct:(correct+1)%3);
+   }
+   const outcome={fee:cash-g.cash,expected:pr(LICS[index][1]),steps,held:g.lic.includes(name)};
+   g.result=null;g.event=null;g.msq=[];
+   return outcome;
+  };
+  buyLic(LICS.findIndex(x=>x[0]===DL));
+  const permitRequired=!g.licenseExam;
+  g.lic.push(PERMIT);g.permitAge=22;
+  var data=[take(DL,true),take('Boat license',false),take('Boat license',true),take('Pilot license',true)];
+  ({permitRequired,data})`);
+ assert.equal(result.permitRequired,true);
+ assert.deepEqual(result.data.map(x=>x.held),[true,false,true,true]);
+ for(const row of result.data){assert.equal(row.fee,row.expected);assert.deepEqual(row.steps,[true,true,true]);}
+});
+test('stress, pet insurance, and recovery use the normal saved-life state',async t=>{
+ const p=await setup(t);await born(p);
+ const actual=await run(p,`g.age=30;g.cash=1000000;g.stress=40;g.event=null;g.result=null;g.msq=[];g.job={t:'Office assistant',f:'office',pay:30000};g.wkh=0;
+  jobUpdateWorkHarder('ft',0);const afterWork=g.stress;
+  therapy();const afterTherapy=g.stress;doMisc(0,0);const afterExercise=g.stress;
+  adopt(0);const pet=g.rel.at(-1),s=petHealth(pet);
+  petCare(pet.id,'enroll');const beforeRenew=g.cash;
+  g.age++;petHealthYear(pet);const noDoublePremium=beforeRenew===g.cash;
+  s.condition={key:'ear',diagnosed:false,excluded:false};s.score=54;
+  petCare(pet.id,'exam');petCare(pet.id,'treat');const recovered=s.condition===null&&s.score>54;
+  const covered=s.policy.paid>0&&g.led['Pet insurance reimbursement']===s.policy.paid;
+  const saved=save(1,'life');loadFrom(1);
+  ({afterWork,afterTherapy,afterExercise,noDoublePremium,recovered,covered,saved,restored:g.rel.at(-1).petHealth.policy.active})`);
+ assert.deepEqual(actual,{afterWork:52,afterTherapy:35,afterExercise:28,noDoublePremium:true,recovered:true,covered:true,saved:true,restored:true});
+});
+test('top high school graduates choose one speech that stays on their school record',async t=>{
+ const p=await setup(t);await born(p);
+ const offered=await run(p,`g.age=17;g.event=null;g.result=null;g.msq=[];g.hsPopup=null;g.hsQueue=[];g.smarts=100;
+  const school=hsEnsure();school.years=[14,15,16].map(year=>({year,yearGpa:4,gpa:4}));
+  school.current.focus=100;
+  for(const subject of Object.values(school.current.subjects)){
+   subject.score=100;Object.assign(subject.tasks,{study:3,homework:true,prepare:true,exam:true,project:true,special:true});
+  }
+  hsYearEnd();
+  const earned=school.report.awards.includes('Valedictorian');
+  hsYearEnd();const offers=g.hsQueue.filter(x=>x.data?.title==='Valedictorian speech');
+  g.age=18;g.hsPopup=offers[0];draw();({earned,count:offers.length})`);
+ assert.deepEqual(offered,{earned:true,count:1});
+ await p.getByRole('button',{name:'Thank the people who helped',exact:true}).click();
+ assert.equal(await run(p,"g.highSchool.valedictorian.speech"),'gratitude');
+ assert.match(await run(p,'hsGraduateP()'),/We arrived here with different stories/);
+});
+test('final patch keeps routine work direct and unlocks all practice skills',async t=>{
+ const p=await setup(t);await born(p);
+ const result=await run(p,`g.age=26;g.event=null;g.ysum=null;g.result=null;g.msq=[];g.talent='science';g.pt=[{t:'Barista',f:'retail',pay:12000}];
+  tab='Work';wsel='pt0';g.wkh=0;draw(1);
+  const button=[...document.querySelectorAll('.info button')].find(x=>/Work harder/i.test(x.textContent));
+  const direct=button.getAttribute('onclick').startsWith('jobUpdateWorkHarder');
+  button.click();
+  ({direct,popup:!!g.event,stress:g.stress,counter:g.wkh,max:learnTalent('music',98,10)})`);
+ assert.deepEqual(result,{direct:true,popup:false,stress:12,counter:1,max:100});
+});
+test('final patch applies bank percentages and displays youth investment eligibility and finance menus',async t=>{
+ const p=await setup(t);await born(p);
+ const result=await run(p,`g.age=17;g.cash=800;g.bank.sav=0;finState().youth=0;const locked=finMarketView(finState()).includes('unlock at age 18');
+  finBankPercent('in-youth',25);const saved=finState().youth;
+  finBankPercent('out-youth',50);const withdrawn=finState().youth;
+  g.age=27;g.cash=100000;const before=g.cash;finMaxContribution('roth');
+  ({locked,saved,withdrawn,contributed:g.cash<before,giving:moneyV('Giving').includes('Donate'),insurance:moneyV('Insurance').includes('Health insurance')})`);
+ assert.deepEqual(result,{locked:true,saved:200,withdrawn:100,contributed:true,giving:true,insurance:true});
+});
+test('final patch reconciles a previously paid royal allowance without crediting it twice',async t=>{
+ const p=await setup(t);await born(p);
+ const result=await run(p,`g.country='United Kingdom';g.nat=g.w[g.country].n;g.age=27;g.led={};g.event=null;g.result=null;g.msq=[];
+  royalCreate(g.country,'birth','prince');g.royalty.paidAge=-1;
+  const before=g.cash;payday();const amount=pr(ROYAL_ALLOWANCES[royalPlayer().rank]),credited=g.cash-before;
+  delete g.fin.royal;g.fin.net-=amount;
+  const cash=g.cash;patchSavedLife(g);patchSavedLife(g);
+  ({amount,credited,unchanged:g.cash===cash,shown:g.fin.royal,net:g.fin.net,tax:g.fin.inc+g.fin.ss+g.fin.hc})`);
+ assert.equal(result.credited,result.amount);assert.equal(result.shown,result.amount);
+ assert.equal(result.net,result.amount);assert.equal(result.tax,0);assert.ok(result.unchanged);
+});
+test('final patch deduplicates journal entries and renders two distinct stories in each edition section',async t=>{
+ const p=await setup(t);await born(p);
+ const result=await run(p,`newsBuildYear();const edition=newsState().editions[0];
+  edition.articles.push(...[1,2].map(i=>({id:'personal-'+i,kind:'family',title:'A relative calls',text:'They shared a story.',player:true})));
+  const duplicates=journalEntries().filter(row=>row[1]==='A relative calls').length;
+  const minimum=Object.keys(NEWS_SECTIONS).every(section=>new Set(cleanupDigest(edition,section).map(a=>a.title)).size>=2);
+  ({duplicates,minimum})`);
+ assert.deepEqual(result,{duplicates:1,minimum:true});
+});
+test('final patch grades full college coursework at a 4.0 each semester',async t=>{
+ const p=await setup(t);await born(p);
+ const result=await run(p,`g.age=20;g.edu=1;g.event=null;g.result=null;g.msq=[];g.smarts=45;
+  const c=collegeCurrentFrom('Coursework University','university','Business','None')||collegeEnsure().current;
+  collegeFlowOpen();
+  for(const {index} of eduSemesterCourses(c))for(const task of ['attend','study','project','exam'])eduCourseAction(index,task);
+  const first=eduSemesterCourses(c).every(({index})=>Object.keys(c.courseWork[c.year+':'+index]||{}).length===4);
+  const firstGpa=eduRecordSemester(c)?.gpa;
+  Object.assign(eduCalendar(c),{semester:2,used:0,energy:100});
+  for(const {index} of eduSemesterCourses(c))for(const task of ['attend','study','project','exam'])eduCourseAction(index,task);
+  ({first,firstGpa,secondGpa:eduRecordSemester(c)?.gpa})`);
+ assert.deepEqual(result,{first:true,firstGpa:4,secondGpa:4});
+});
+test('final patch resumes Age Up after shoplifting and after importing an obsolete activity choice',async t=>{
+ const p=await setup(t);await born(p);
+ const result=await run(p,`g.age=22;g.edu=1;g.cash=50000;g.ysum=null;g.event=null;g.result=null;g.msq=[];g.hsPopup=null;
+  justiceStart('shoplifting');const random=justiceRandom;justiceRandom=(s,low)=>low;
+  justiceAttempt();justiceRandom=random;justiceContinue();
+  const resolved=!g.justice.pending;
+  lifeDecisionBegin('housingAction',[g.home.id,'chat'],'Chat');
+  const hadOldChoice=!!g.engagement?.pending;
+  save(0,'life');const imported=SaveStore.parse(localStorage.getItem('bt_slot_0'));
+  g=SaveStore.prepare(imported);const cleared=!g.event&&!g.engagement?.pending;
+  ageUp();({resolved,hadOldChoice,cleared,age:g.age})`);
+ assert.deepEqual(result,{resolved:true,hadOldChoice:true,cleared:true,age:23});
+});
+test('final patch offers a college athlete a draft contract that survives JSON export',async t=>{
+ const p=await setup(t);await born(p);
+ const result=await run(p,`g.age=22;g.edu=1;g.event=null;g.result=null;g.msq=[];g.ysum=null;
+  collegeCurrentFrom('Athletics University','university','Business','None');
+  collegeJoinClub('Baseball','sport');
+  const c=collegeEnsure().current;c.yearsElapsed=4;c.club.performance=85;collegeGraduate();
+  const saved=save(0,'life');
+  g=SaveStore.prepare(SaveStore.parse(localStorage.getItem('bt_slot_0')));
+  g.hsPopup=null;stuffDrainEvents();
+  const offered=g.event?.c[0]?.[1].collegeDraft===true;
+  if(offered)pick(0);
+  ({saved,offered,job:g.job?.t,degree:collegeEnsure().degrees.length})`);
+ assert.deepEqual(result,{saved:true,offered:true,job:'Pro athlete',degree:1});
 });

@@ -182,6 +182,7 @@ function heritageMuseumAction(action,arg,value){
  }else if(action==='buy'||action==='trade'){
   if(!Object.hasOwn(DIG_FINDS,value)||s.artifacts.length>=200)return 'This dealer listing is unavailable.';
   if(action==='trade'&&item?.place!=='museum')return 'Select a museum object to trade.';
+  if(!museumDealerStock(s).includes(value))return 'The dealer has no listing for that item this year.';
   if(action==='buy'&&museumItems(s).length>=museumSlots(m))return 'There is no room to accession another object.';
   const [name,material,base]=DIG_FINDS[value],cost=pr(base*1.4),credit=action==='trade'?Math.round(item.value*.55):0;
   if(m.used['dealer:'+value]===g.age)return 'That dealer listing has already been purchased this season.';
@@ -265,7 +266,9 @@ function heritageYear(){
  if(!m)return;
  const items=museumItems(s),quality=items.reduce((n,i)=>n+i.condition,0)/Math.max(1,items.length);
  const country=g.w[m.country]?.n;
- const appeal=Math.min(40,items.length*2)+quality*.38+m.reputation*.57+m.staff.curator*8+m.outreach*2+m.exhibit*17;
+ const featured=new Set(Object.values(m.wingThemes||{}).filter(theme=>theme!=='Mixed collection'));
+ const curated=items.filter(item=>featured.has(museumDealerGroup(item.key))).length;
+ const appeal=Math.min(40,items.length*2)+Math.min(12,curated*2)+quality*.38+m.reputation*.57+m.staff.curator*8+m.outreach*2+m.exhibit*17;
  const visitors=Math.max(0,Math.round((2200+appeal*155+m.staff.guide*680+m.trips*120)*(country?.E||60)/65*
   (1/(1+m.fee/Math.max(1,pr(19))))*(m.quiet?.66:1)*R(86,115)/100));
  const admissions=visitors*m.fee,donations=Math.round(visitors*pr(2)*(m.fee?.48:.93)),grant=m.reputation>=65?pr(8000*m.wings.length):0;
@@ -286,10 +289,18 @@ function heritageYear(){
   m.quiet=0;
   m.reputation=heritageNum(m.reputation+(items.length>=3&&quality>=60?2:0)+(m.staff.security?1:0));
  }
+ if(items.length&&!g.jail&&genRoll(g,'museum theft')<Math.max(1,9-m.staff.security*3)){
+  const missing=items[genRoll(g,'museum theft object',items.length)];
+  missing.place='stolen';
+  m.reputation=heritageNum(m.reputation-5);
+  heritageLog(s,'A break-in at '+m.name+' left '+missing.name+' missing from the collection.');
+  heritagePress('Museum reports a missing object',m.name+' reported a break-in and the theft of '+missing.name+'. The gallery reopened after a security review.');
+ }
  m.trips=0;m.outreach=Math.max(0,m.outreach-1);m.exhibit=Math.max(0,m.exhibit-1);
  if(!g.jail&&ch(42)){
   const disputed=items.find(x=>x.method==='dealer');
-  const choices=['leak','schools','exhibit'];
+  const choices=['schools','exhibit'];
+  if(!m.staff.security||ch(Math.max(6,55-m.staff.security*12)))choices.push('leak');
   if(disputed)choices.push('claim');
   heritageEvent(s,P(choices),disputed?.id??null);
  }

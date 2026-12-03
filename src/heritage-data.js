@@ -76,3 +76,16 @@ const HERITAGE_EVENTS={
  claim:['A claim challenges a museum acquisition','New documentation suggests that an item may belong with its source community.',[
   ['Return it with a public explanation',0,8,'museumDeposit'],['Commission an independent review',1000,5,'condition'],['Restrict access while gathering evidence',0,1,'crate']]]
 };
+
+Object.assign(DIG_FINDS,{
+ stoneAdze:['Polished stone adze','Stone',4800,4,'Stone Age and early settlement'],
+ firedFigure:['Neolithic clay animal figure','Ceramic',3600,4,'Stone Age and early settlement'],
+ greekTile:['Attic temple roof tile','Ceramic',6800,4,'Greek architecture'],
+ greekColumn:['Doric column capital fragment','Marble',12800,4,'Greek architecture'],
+ romanTile:['Stamped Roman bath brick','Ceramic',4200,4,'Roman architecture'],
+ romanMosaic:['Roman villa border mosaic','Stone',14600,4,'Roman architecture'],
+ ww1Letter:['1916 field-post letter with envelope','Paper',1400,4,'World War I'],
+ ww1Case:['1918 field medical instrument case','Metal',3400,4,'World War I'],
+ ww2Ration:['1943 ration book with coupons','Paper',1300,4,'World War II'],
+ ww2Map:['1944 civil defense shelter map','Paper',4300,4,'World War II']
+});

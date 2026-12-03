@@ -31,10 +31,11 @@ function justiceContinue(){
  s.pending=p.next||null;
  draw();
 }
+const justiceAttemptLimit=key=>['burglary','vehicle'].includes(key)?5:3;
 function justiceStart(key){
  const d=justiceOffense(key),s=justiceState();
  if(!justiceHas(JUSTICE_OFFENSES,key)||g.age<d[2]||justiceCustody()||justiceQuiet()||s.pending||justiceCurrent(s)||key==='embezzle'&&!g.job)return;
- if(s.ageTaken===g.age)return toast('You already attempted a crime this year.');
+ if(justiceAttempts(s,key)>=justiceAttemptLimit(key))return toast('You reached this year’s limit for that offense.');
  if(d[1]==='Organized crime'&&!g.gang)return toast('This storyline requires an existing outside gang affiliation.');
  const options={};
  for(const [slot,def] of Object.entries(JUSTICE_PLANS)){
@@ -45,19 +46,31 @@ function justiceStart(key){
 }
 function justiceAttempt(){
  const s=justiceState(),p=s.pending;
- if(p?.kind!=='plan'||justiceCustody()||s.ageTaken===g.age)return;
+ if(p?.kind!=='plan'||justiceCustody()||justiceAttempts(s,p.key)>=justiceAttemptLimit(p.key))return;
  const key=p.key,d=justiceOffense(key),scene={};
  for(const slot of Object.keys(JUSTICE_PLANS)){
    const value=document.getElementById('justice-'+slot)?.value;
    if(!p.options[slot].includes(value))return;
    scene[slot]=value;
  }
+ if(s.attempts?.age!==g.age)s.attempts={age:g.age,counts:{},success:0};
+ s.attempts.counts[key]=(s.attempts.counts[key]||0)+1;
  s.ageTaken=g.age;
  const aptitude=g.talent==='stealth'?1:g.talent?-.45:0;
  const hit=justiceRandom(s,1,100)<=cl(d[6]+8*aptitude,1,99),stopped=!hit&&justiceRandom(s,1,100)<=59-10*aptitude;
  g.heat=cl((g.heat||0)+(d[4]>=5?12:5));
  if(stopped){
    return justiceDecision('stop',{key,charges:[key],evidence:justiceClamp(d[9]+justiceRandom(s,-9,9)),source:justicePick(s,JUSTICE_EVIDENCE),incident:0});
+ }
+ if(hit){
+  const hits=s.attempts.hits??={};
+  hits[key]=(hits[key]||0)+1;
+  if(++s.attempts.success===5){
+   const related=hits.burglary===5?'Investigators linked five home break-ins.'
+    :hits.vehicle===5?'Investigators linked five vehicle thefts.'
+    :'Police identified a pattern across several incidents this year.';
+   newsPublish('crime','Investigators report a crime spree',related,null,'crime-spree-'+g.age);
+  }
  }
  const gain=hit?pr(justiceRandom(s,d[7],d[8])):0;
  if(gain){g.cash+=gain;LD('Crime proceeds',gain);}

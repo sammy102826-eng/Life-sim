@@ -202,7 +202,7 @@ function bizValidate(life){
     !['standard','strong','poor'].includes(s.conditions)||!['home','abroad'].includes(s.sourcing)||
     !['products','patents','locations','reports','interns','events','subs','history'].every(k=>Array.isArray(s[k]))||
     !s.locations.includes(s.hq)||s.locations.some(x=>typeof x!=='string'||!Object.hasOwn(life.w||{},x))||!object(s.ledger)||!object(s.roles)||!object(s.responses)||
-    !Object.keys(BUSINESS_ROLES).every(k=>object(s.roles[k])&&count(s.roles[k].pay)&&count(s.roles[k].count))||
+    !Object.keys(BUSINESS_ROLES).every(k=>k==='research'&&s.roles[k]==null||object(s.roles[k])&&count(s.roles[k].pay)&&count(s.roles[k].count))||
     !['basis','morale','board','ethics','conduct','research','progress'].every(k=>count(s[k]))||
     !['standard','complex'].includes(s.taxPlan)||!count(v.sh)||!v.sh||typeof v.pub!=='boolean'||!count(v.own)||v.own>100||!count(v.rep)||v.rep>100)throw Error('Invalid business data.');
   const identified=[...s.products,...s.patents,...s.events,...s.interns];

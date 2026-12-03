@@ -40,16 +40,17 @@ function inventoryIllustrated(label,call,kind,value,disabled=false){
  return B(GameArt.svg(kind,value,'mini')+label,call,disabled).replace('class="b"','class="b illustrated-button"');
 }
 const OWNED_SECTIONS={car:['Cars','car'],home:['Homes','home'],lux:['Jewelry and collectibles','lux'],technology:['Technology','device'],
- boat:['Boats','boat'],plane:['Aircraft','plane'],artifact:['Personal artifacts','artifact'],land:['Land and islands','land']};
+ boat:['Boats','boat'],plane:['Aircraft','plane'],artifact:['Personal artifacts','artifact'],heirlooms:['Heirlooms','heirloom'],land:['Land and islands','land']};
 function cleanupOwned(kind){
  const back=B(kind?'Back to My stuff':'Back to Stuff',kind?"cleanupRoute('Stuff',['Owned'])":"mainTabOpen('Stuff')");
  if(!kind)return back+'<h2>My stuff</h2>'+Object.entries(OWNED_SECTIONS).map(([key,[label,art]])=>
   inventoryIllustrated(label+(key==='car'?'<small>'+parkingMessage()+'</small>':''),`cleanupRoute('Stuff',['Owned','${key}'])`,art,label)).join('');
  if(!Object.hasOwn(OWNED_SECTIONS,kind))return back;
+ if(kind==='heirlooms')return heirloomView();
  if(kind==='land'){
   const estate=genState(),rows=[[estate.land,'land'],[estate.islands,'island'],[estate.nations,'island']];
   return back+'<h2>Land and islands</h2>'+(rows.flatMap(([items,page])=>items.map(x=>
-   inventoryIllustrated(uiEscape(x.name),heritageCall('genPropertyOpen',page,x.id),'land',x.name))).join('')||'<p>No land or islands owned.</p>');
+   inventoryIllustrated(uiEscape(x.name),heritageCall('genOwnedPropertyOpen',page,x.id),'land',x.name))).join('')||'<p>No land or islands owned.</p>');
  }
  if(kind==='artifact')return back+'<h2>Personal artifacts</h2>'+
   ((g.heritage?.artifacts||[]).filter(a=>a.place==='private').map(a=>heritageArtifactView(a,'private')).join('')||'<p>No personal artifacts yet.</p>');
@@ -69,6 +70,7 @@ eraMallView=function(){
    ({land:'land',technology:'device',Jewelry:'lux',Property:'home',Vehicles:'boat',Pets:'pet'})[k]||'car',label)).join('');
  if(key==='Investments'||key==='Licenses')return back;
  if(key==='land'){
+  if(genPropertyPage==='index')ownedLandDetail=false;
   if(genPropertyPage==='catalog')genPropertyPage='index';
   if(genPropertyPage!=='index')return genPropertyView();
   const holder=document.createElement('div');holder.innerHTML=genPropertyView();

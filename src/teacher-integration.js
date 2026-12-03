@@ -7,7 +7,8 @@ const teachOldCollege=collegeCurrentPage;
 collegeCurrentPage=function(){
  const html=teachOldCollege(),c=g.collegeTrack?.current;
  if(!c||!['current','home','study','coursework'].includes(collegePage)||!['university','ivy','masters'].includes(c.level))return html;
- return html+teachSection('Teaching subject',teachSubjectView(teachState()));
+ const major=g.collegeTrack?.current?.major||g.study?.mj;
+ return /educat|teach/i.test(major||'')?html+teachSection('Teaching subject',teachSubjectView(teachState())):html;
 };
 const teachOldWork=workV;
 workV=function(){

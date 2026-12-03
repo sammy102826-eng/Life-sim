@@ -94,7 +94,7 @@ function genTripFinish(){
 }
 function genBuyLot(key){
  const lot=GEN_LOTS[key],s=genState();
- if(!lot||g.age<18||g.jail||s.land.length>=20)return 'Land purchase is unavailable.';
+ if(!lot||g.age<18||g.jail||s.land.length>=20||s.land.some(x=>x.key===key&&x.country===g.country&&x.city===g.city))return 'Land purchase is unavailable.';
  const cost=pr(lot[1]),tax=finSalesTax('home',cost);
  if(g.cash<cost+tax)return 'Available cash cannot cover the lot and transfer tax.';
  g.cash-=cost+tax;LD('Land purchase',-cost);finSalesPaid(tax);
@@ -117,6 +117,7 @@ function genLandYear(s){
  for(const lot of s.land.slice()){
   const b=lot.build;
   if(!b||b.due>g.age)continue;
+  if(stuffAllHomes().some(h=>h.id===lot.id)){s.land=s.land.filter(x=>x!==lot);continue;}
   const home={id:lot.id,n:b.name,type:GEN_PLANS[b.plan][0],own:true,v:lot.cost+b.paid,purchasePrice:lot.cost+b.paid,
    beds:b.rooms,condition:100,cleanliness:100,country:lot.country,city:lot.city,customArea:b.area,age:0};
   if(!g.home&&g.age>=18)g.home=home;else g.xh.push(home);
@@ -157,12 +158,12 @@ function genIslandDevelop(id,key){
  x.projects.push({key,due:g.age+1,complete:false});
  return '';
 }
-function genIslandTrade(id,partner){
+function genIslandTrade(id,partner,units=2){
  const x=genIslandAsset(id);
- if(!x?.population||!g.w[partner]||x.stock<2||x.used.trade===g.age||x.wellbeing<20||g.jail)return 'You need two units, local approval, and an unused trade allotment.';
- const amount=Math.round(x.value*.003);
- x.stock-=2;x.funds+=Math.round(amount*.92);x.economy=cl(x.economy+2);
- const royalty=Math.round(amount*.08);g.cash+=royalty;LD('Island stewardship profit',royalty);
+ if(!x?.population||!g.w[partner]||!Number.isSafeInteger(units)||units<1||x.stock<units||x.used.trade===g.age||x.wellbeing<20||g.jail)return 'Choose an available quantity and trading partner. One trade is allowed per year.';
+ const amount=Math.round(x.value*.0015*units);
+ x.stock-=units;x.funds+=Math.round(amount*.92);x.economy=cl(x.economy+2);
+ const royalty=Math.round(amount*.08);x.distributable=(x.distributable||0)+royalty;
  x.used.trade=g.age;
  genEvent('update','A resource deal is signed',x.name+' agreed to sell '+x.resource.toLowerCase()+' to '+partner+'.',{},'international');
  return '';

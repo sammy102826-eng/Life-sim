@@ -6,8 +6,11 @@ const bizActive=()=>g.vent.find(v=>v.biz&&(g.job?.businessId===v.marketId||v.ceo
 const bizAllowed=()=>g.age>=18&&g.alive&&!g.jail&&!g.ret&&g.office<0&&!royalActive()&&
  !g.job&&!g.pt.length&&!g.intern&&!g.educationJourney?.internships?.some(x=>x.status==='Active')&&!g.study&&!g.collegeTrack?.current&&!g.actor?.projects?.some(p=>p.status==='signed');
 const bizSize=v=>v.biz.locations.length+Math.max(0,v.biz.factories+v.biz.stores-2);
-const bizHeadcount=v=>Object.values(v.biz.roles).reduce((n,r)=>n+r.count,0);
-const bizRequired=v=>4+bizSize(v)*2;
+const bizInternCount=v=>v.biz.interns.filter(i=>i.status==='active').length;
+const bizHeadcount=v=>Object.values(v.biz.roles).reduce((n,r)=>n+r.count,0)+bizInternCount(v);
+const BIZ_PRODUCTION_ROLES=['entry','specialist','lead','manager','operations'];
+const bizRequired=v=>BIZ_PRODUCTION_ROLES.reduce((n,key)=>n+bizSlots(v,key),0);
+const bizProductionStaff=v=>BIZ_PRODUCTION_ROLES.reduce((n,key)=>n+(v.biz.roles[key]?.count||0),bizInternCount(v));
 const bizVoting=v=>Math.min(100,v.own+(v.pub?(g.financial?.positions[v.marketId]?.units||0)*100/v.sh:0));
 const bizSlots=(v,key)=>BUSINESS_ROLES[key][2]+Math.floor((bizSize(v)-1)*(key==='entry'?3:key==='specialist'?2:.5));
 const bizCountryTax=v=>Math.max(0,(BUSINESS_CORPORATE_RATES[v.biz.hq]??Math.round(cl((g.w[v.biz.hq]?.t.inc||20)+3,10,39)))-(v.biz.taxPlan==='complex'?6:0));
@@ -73,7 +76,7 @@ function bizProduct(v,name,type,price,marketing,model,patent=null){
  return true;
 }
 function bizAcquirePrice(c,method='negotiated'){
- const base=c.public?Math.max(pr(170000),c.price*(c.shares||100000)*(method==='majority'?.52:1)):Math.max(pr(115000),c.revenue*.22);
+ const base=c.public?Math.max(pr(170000),c.price*(['market','majority','tender'].includes(method)?bizTakeoverShares(c):(c.shares||100000))):Math.max(pr(115000),c.revenue*.22);
  return bizMoney(base*(method==='tender'?1.28:method==='market'?1.13:1));
 }
 function bizTakeListing(c,v,paid=0){
@@ -117,7 +120,7 @@ function bizBuy(id){
  if(g.cash<price+reserve)return 'You need '+loc(price+reserve)+' for the acquisition and opening reserve.';
  const v=bizNew(c.name,bizSectorIndustry(c.sector),0);
  bizPost(v,'Opening owner capital',reserve);
- v.marketId=c.id;v.own=c.public?51:100;v.pub=c.public;v.sh=c.shares||100000;
+ v.marketId=c.id;v.own=c.public?Math.min(100,Math.ceil(bizTakeoverShares(c)*100/(c.shares||100000))):100;v.pub=c.public;v.sh=c.shares||100000;
  v.val=c.public?Math.round(c.price*v.sh):price+reserve;
  v.rep=58;
  const [type,unitPrice]=bizIndustry(v).types[0];
@@ -138,10 +141,12 @@ function bizSeedPatents(v,c){
 }
 function bizForecast(v,demandFactor=1){
  const s=v.biz,industry=bizIndustry(v),staff=bizHeadcount(v);
- const coverage=Math.min(1,staff/bizRequired(v)),morale=.7+s.morale/240;
+ const coverage=Math.min(1,bizProductionStaff(v)/bizRequired(v)),morale=.7+s.morale/240;
+ const roles=s.roles,efficiency=1+Math.min(.28,(roles.entry.count+bizInternCount(v))*.009+roles.specialist.count*.023+roles.lead.count*.04+roles.manager.count*.04);
+ const purchasing=1-Math.min(.18,roles.finance.count*.07+roles.operations.count*.035);
  const market=(.7+(g.eco[industry.sector]||50)/166)*(s.locations.length*.48+.52);
  const work={strong:1.16,standard:1,poor:.8}[s.conditions],source=(s.sourcing==='home'?1.04:.75)*(s.ai?.91:1);
- let available=Math.floor(Math.min(s.factories*1900,s.stores*1850)*coverage*morale);
+ let available=Math.floor(Math.min(s.factories*1900,s.stores*1850)*coverage*morale*efficiency);
  let revenue=0,production=0,ads=0;
  const demandByProduct=s.products.map(p=>{
   const [,typical,input]=industry.types[p.type];
@@ -159,7 +164,7 @@ function bizForecast(v,demandFactor=1){
   const units=remainingDemand?Math.min(demand,Math.floor(available*demand/remainingDemand)):0;
   available-=units;remainingDemand-=demand;
   revenue+=units*p.price;
-  production+=Math.round(units*pr(input)*source*work*(p.model==='subscription'?.78:1));
+  production+=Math.round(units*pr(input)*source*work*purchasing*(p.model==='subscription'?.78:1));
   ads+=p.marketing;
   products.push({id:p.id,units,subscribers:p.model==='subscription'?units:0});
  }
@@ -323,8 +328,8 @@ function bizOffer(v,kind){
 }
 function bizResearchYear(v){
  const s=v.biz,def=bizIndustry(v);
- if(!s.research||s.cash<0)return;
- s.progress+=Math.min(82,Math.round(s.research/Math.max(1,pr(650))+bizSkill()*talentFactor('business')/4));
+ if(!s.research||!s.roles.research?.count||s.cash<0)return;
+ s.progress+=Math.min(82,Math.round(s.research/Math.max(1,pr(650))+s.roles.research.count*7+bizSkill()*talentFactor('business')/4));
  if(s.progress<100||s.patents.length>=24)return;
  s.progress-=100;
  const base=def.patents[s.patents.length%def.patents.length];
@@ -333,6 +338,7 @@ function bizResearchYear(v){
  bizEvent(v,'report',{title:'Research breakthrough at '+v.n,text:name+' is ready for review and patent filing.'});
 }
 function bizYear(v){
+ ensureBusinessRoles(v);
  const s=v.biz;
  if(s.lastAge>=g.age)return;
  s.lastAge=g.age;

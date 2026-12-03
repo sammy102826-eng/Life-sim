@@ -91,7 +91,7 @@ test('company financing, patents, IPO and subsidiary decisions share market and 
   const original=s.debt.bal;bizExtraPrincipal(v,2000);
   const principal=s.debt.bal===original-2000;
   bizProduct(v,'Field sensor',0,pr(540),0,'sale');
-  s.research=pr(65000);s.progress=95;g.age++;bizYear(v);
+  s.roles.research.count=1;s.research=pr(65000);s.progress=95;g.age++;bizYear(v);
   const patent=s.patents[0],filed=patent&&bizPatent(v,patent.id,'file')==='';
   const quoted=bizIPO(v)==='';
   const company=finFind(finState().companies,v.marketId);
